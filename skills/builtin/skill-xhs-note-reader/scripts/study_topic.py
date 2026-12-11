@@ -10,6 +10,11 @@ whose downloads go through the guard's `fetch-file` step). Each set is filed as 
 holds `index.md` (written here), `summary.md` (written by the Easel agent from the saved images; the study is not
 complete without it) and `raw/`, the platform's own answers untouched, the only place an access code may sit.
 
+Each filed set also gets `post.json` (issue 308): the post's title, its text as written, its date (Beijing time), likes,
+saves, shares, comment count and the five most-liked comments of the first page, from one more guarded read
+(`redbook comments --json`, kept untouched as `raw/<note id>/comments.json`). `--post-details` gives a study saved before
+that its `post.json` files: one comments read per set still without one, no search, no picture download.
+
 Running the same command again is the way to finish or check a study: it spends no second search, reads no post whose
 set is already saved, and re-checks every saved image. Exit codes: 0 complete, 1 failed (a missing or broken image,
 a post that could not be read), 2 bad arguments, 3 stopped by a guard refusal, 4 saved but the summary is not done.
@@ -18,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import datetime
 import importlib.util
 import json
 import os
@@ -64,6 +70,7 @@ class StudyError(Exception):
 class StudyDeps:
     search: Callable[[str], dict]    # topic keyword -> the search answer (redbook search --json)
     note: rn.Deps                    # the whole-note reader's own stand-ins
+    comments: Callable[[str], list]  # note link -> the first page of its comments (redbook comments --json), issue 308
 
 
 # --- the ranking ---------------------------------------------------------------------------------------------
@@ -190,6 +197,39 @@ def _file_set(post: dict, pick: int, record: dict, raw_note: Path, keyword: str,
             "folder": folder_name, "complete": listed > 0 and len(saved) == listed}
 
 
+BEIJING = datetime.timezone(datetime.timedelta(hours=8))
+TOP_COMMENTS = 5
+POST_FILE = "post.json"
+
+
+def post_details(read: dict, answer, problem: str | None = None) -> dict:
+    """What the directions page shows of one post (issue 308). The text and the comments are the platform's own words, unchanged."""
+    note = rn._note(read)
+    info = note.get("interact_info") or {}
+    stamp = note.get("time")
+    items = (answer.get("comments") or []) if isinstance(answer, dict) else (answer or [])
+    comments = [{"nickname": (c.get("user_info") or {}).get("nickname") or "", "text": c.get("content") or "",
+                 "likes": parse_count(c.get("like_count"))} for c in items if isinstance(c, dict)]
+    details = {
+        "title": note.get("title") or "", "text": note.get("desc") or "",
+        "posted": datetime.datetime.fromtimestamp(stamp / 1000, BEIJING).strftime("%Y-%m-%d %H:%M") if isinstance(stamp, (int, float)) else "",
+        "likes": parse_count(info.get("liked_count")), "saves": parse_count(info.get("collected_count")),
+        "shares": parse_count(info.get("share_count")), "comments": parse_count(info.get("comment_count")),
+        "top_comments": sorted(comments, key=lambda c: c["likes"], reverse=True)[:TOP_COMMENTS],  # ties keep the platform's order
+    }
+    if problem:
+        details["comments_problem"] = problem
+    return details
+
+
+def note_link(read: dict, note_id: str) -> str:
+    """The note's own address with its access code, as the read gave it; the comments read needs the code."""
+    for link in (rn._note(read).get("webUrl"), read.get("webUrl")):
+        if isinstance(link, str) and rn.NOTE_ADDRESS.match(link):
+            return link
+    return f"https://www.xiaohongshu.com/explore/{note_id}"
+
+
 def check_sets(sets: list, image_sets: Path) -> list:
     """Every image each read listed must be in its set folder, non-empty and openable; the sheet too."""
     problems = []
@@ -273,6 +313,19 @@ def run_study(keyword: str, n: int, deps: StudyDeps, *, image_sets, study_dir, d
             remember(error)
             raise
 
+    def comments(link: str, raw_note: Path) -> tuple:
+        """One guarded comments read, kept raw beside read.json. Returns (answer, problem); a guard refusal is remembered."""
+        try:
+            answer = deps.comments(link)
+        except Exception as error:  # noqa: BLE001  (a refusal stops the study; anything else is written down in post.json)
+            remember(error)
+            if not is_stop(error):
+                state["reads_used"] += 1
+            return None, str(error)[:300]
+        state["reads_used"] += 1
+        (raw_note / "comments.json").write_text(json.dumps(answer, ensure_ascii=False, indent=2), encoding="utf-8")
+        return answer, None
+
     def no_text_in_images(path: Path) -> str:
         raise rn.PartUnavailable("a topic study saves the images only")
 
@@ -338,14 +391,26 @@ def run_study(keyword: str, n: int, deps: StudyDeps, *, image_sets, study_dir, d
             skipped.append({"pick": pick, "title": post["title"], "reason": "video"})
             row(pick, post, "", "", "跳过：视频帖，这里只研究图文")
             continue
-        entry = _file_set(post, pick, record, raw / record["note_id"], keyword, date, image_sets)
+        raw_note = raw / record["note_id"]
+        answer = problem = None
+        if record["parts"]["images"]["status"] != "skipped":   # a post with no images is not filed, so its comments are not read
+            answer, problem = comments(post["link"], raw_note)
+            if stop["error"] is not None:  # the comments read was refused: the set is not filed half-made
+                stopped = {"pick": pick, "title": post["title"], "reason": str(stop["error"])[:300]}
+                row(pick, post, "", "", "没存完（守卫拒绝）")
+                continue
+        entry = _file_set(post, pick, record, raw_note, keyword, date, image_sets)
         if entry["listed"] == 0:
             skipped.append({"pick": pick, "title": post["title"], "reason": "no images"})
             row(pick, post, "", "", "跳过：这篇没有图")
             continue
+        read_answer = json.loads((raw_note / "read.json").read_text(encoding="utf-8"))
+        (image_sets / entry["folder"] / POST_FILE).write_text(
+            json.dumps(post_details(read_answer, answer, problem), ensure_ascii=False, indent=2), encoding="utf-8")
         state["sets"][post["note_id"]] = entry
         sets.append(entry)
-        row(pick, post, entry["folder"], entry["listed"], "已存" if entry["complete"] else f"不全：存了 {entry['saved']} / {entry['listed']} 张")
+        note = "已存" if entry["complete"] else f"不全：存了 {entry['saved']} / {entry['listed']} 张"
+        row(pick, post, entry["folder"], entry["listed"], note + (f"；评论没取到：{problem[:120]}" if problem else ""))
 
     problems = check_sets(sets, image_sets)
     summary = check_summary(study_dir, sets)
@@ -363,6 +428,37 @@ def run_study(keyword: str, n: int, deps: StudyDeps, *, image_sets, study_dir, d
     _save_state(study_dir, state)
     _write_index(study_dir, keyword, date, result, rows)
     return result
+
+
+def add_post_details(deps: StudyDeps, *, image_sets, study_dir) -> dict:
+    """For a saved study (issue 308): post.json for each saved set still without one (or whose comments failed), from the
+    saved read.json and one comments read per set. No search, no picture download. Stops at once on a guard refusal."""
+    image_sets, study_dir = Path(image_sets), Path(study_dir)
+    state = _load_state(study_dir)
+    written, failed, stopped = [], [], None
+    for note_id, entry in state["sets"].items():
+        target = image_sets / entry["folder"] / POST_FILE
+        if target.is_file() and "comments_problem" not in json.loads(target.read_text(encoding="utf-8")):
+            continue
+        raw_note = study_dir / "raw" / note_id
+        read = json.loads((raw_note / "read.json").read_text(encoding="utf-8"))
+        try:
+            answer, problem = deps.comments(note_link(read, note_id)), None
+        except Exception as error:  # noqa: BLE001
+            if is_stop(error):
+                stopped = {"set": entry["folder"], "reason": str(error)[:300]}
+                break
+            answer, problem = None, str(error)[:300]
+        state["reads_used"] += 1
+        if problem:
+            failed.append({"set": entry["folder"], "reason": problem})
+        else:
+            (raw_note / "comments.json").write_text(json.dumps(answer, ensure_ascii=False, indent=2), encoding="utf-8")
+        target.write_text(json.dumps(post_details(read, answer, problem), ensure_ascii=False, indent=2), encoding="utf-8")
+        written.append(entry["folder"])
+    _save_state(study_dir, state)
+    return {"status": "stopped" if stopped else "failed" if failed else "complete", "written": written, "failed": failed,
+            "stopped": stopped, "reads_used": state["reads_used"], "study_folder": str(study_dir)}
 
 
 # --- the real stand-ins' replacements -----------------------------------------------------------------------------
@@ -389,7 +485,20 @@ def default_deps(redbook: list | None = None) -> StudyDeps:
         except ValueError as error:
             raise rn.ReadFailed("the search did not return a list of posts") from error
 
-    return StudyDeps(search=search, note=rn.default_deps(redbook))
+    def comments(link: str) -> list:
+        try:
+            done = rn._run(redbook + ["comments", link, "--json"], 900)
+        except subprocess.TimeoutExpired as error:
+            raise rn.ReadFailed("the comments read timed out after 900 s") from error
+        if done.returncode != 0:
+            raise rn.ReadFailed(rn._gist(done.stderr) or f"the comments read exited {done.returncode}", code=done.returncode)
+        starts = [i for i in (done.stdout.find("["), done.stdout.find("{")) if i >= 0]
+        try:
+            return json.loads(done.stdout[min(starts):]) if starts else []
+        except ValueError as error:
+            raise rn.ReadFailed("the comments read did not return a list of comments") from error
+
+    return StudyDeps(search=search, note=rn.default_deps(redbook), comments=comments)
 
 
 # --- the command line -----------------------------------------------------------------------------------------------------
@@ -402,12 +511,13 @@ def main(argv: list | None = None, deps: StudyDeps | None = None) -> int:
     parser.add_argument("--image-sets", help="the brand's image-sets folder (default: outputs/<brand>/品牌资料/对标笔记库/image-sets)")
     parser.add_argument("--study-dir", help="the study's own folder (default: .../对标笔记库/research/<date>-<keyword>)")
     parser.add_argument("--date", help="the study's date, YYYY-MM-DD (default: today); the same date and keyword is the same study")
+    parser.add_argument("--post-details", action="store_true",
+                        help="for a study already saved: write post.json for each set from its saved read and one comments read; no search, no download")
     args = parser.parse_args(argv)
     keyword = args.keyword.strip()
     if not keyword or keyword.startswith("-") or args.n < 1:
         print("study_topic: give a topic keyword (not starting with '-') and -n of at least 1.", file=sys.stderr)
         return 2
-    import datetime
     date = args.date or datetime.date.today().isoformat()
     image_sets, study_dir = (Path(args.image_sets) if args.image_sets else None, Path(args.study_dir) if args.study_dir else None)
     default_sets, default_study = default_folders(args.brand, keyword, date)
@@ -418,6 +528,16 @@ def main(argv: list | None = None, deps: StudyDeps | None = None) -> int:
         image_sets = validate_output_path(image_sets / ".check").parent
         study_dir = validate_output_path(study_dir / ".check").parent
         deps = default_deps()
+    if args.post_details:
+        if not (study_dir / "state.json").is_file():
+            print(f"study_topic: no saved study in {study_dir}; run the study first.", file=sys.stderr)
+            return 2
+        done = add_post_details(deps, image_sets=image_sets, study_dir=study_dir)
+        print(json.dumps(done, ensure_ascii=False, indent=2))
+        if done["stopped"]:
+            print(f"study_topic: stopped at {done['stopped']['set']}: {done['stopped']['reason']}. "
+                  "Tell the owner; do not retry in a loop.", file=sys.stderr)
+        return {"complete": 0, "failed": 1, "stopped": 3}[done["status"]]
     try:
         result = run_study(keyword, args.n, deps, image_sets=image_sets, study_dir=study_dir, date=date)
     except StudyError as error:

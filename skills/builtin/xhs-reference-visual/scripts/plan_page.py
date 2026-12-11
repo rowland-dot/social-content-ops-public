@@ -26,10 +26,18 @@ set-level item (issue 143): a missing file, a missing section or a section with 
 Layout (issue 140): the container of the covers page and of the set page carries a second class, `grid` (a two-by-two
 田字格, the default, easy to read on a phone) or `row` (one row left to right, for the owner's PC, asked for with --row).
 A set page of five cards or more is always `row`; --row changes nothing there.
+The directions page (the `directions` command, issues 305 and 308) is a `div.covers` with one `article.cover` per studied set,
+lettered by the set's row. When the set's folder is found (the 并排图 name is `<set folder>-图组.jpg`, looked up in the brand's
+`品牌资料/对标笔记库/image-sets/`, then in --sets-folder), it shows the post's `post.json` as written (`h4.post-title`,
+`p.post-facts`, `div.post-text`, one `li.comment` per top comment) and, in place of the overview picture, every original
+picture once, in order, each an `a.original` linked where it already is. A click opens it large in the page's one `div.viewer`
+(previous and next, arrow keys, swipe, Esc; never printed). A set without `post.json` shows `p.not-saved`; a set whose
+originals are not found shows its overview picture as before.
 
 Usage:
     plan_page.py build  --plan <set-plan.md> [--sets-folder <folder of studied-set images>] [-o <page.html>]
     plan_page.py directions --plan <set-plan.md> [--sets-folder <folder>] [-o <page.html>]
+    plan_page.py pdf    --page <page.html> [--originals] [--limit-mb <MB>] [-o <page.pdf>]
     plan_page.py covers --plan <set-plan.md> [--images-folder <folder of cover-A/B/C/D images>] [--mix <A+C>] [--row] [-o <page.html>]
     plan_page.py set    --plan <set-plan.md> [--images-folder <folder of card-<卡> images>] [--checks-folder <folder of card-<卡>.md>] [--row] [-o <page.html>]
 
@@ -654,6 +662,80 @@ def cover_file(images: Path, letter: str) -> Path:
     return found[0]
 
 
+OVERVIEW_SUFFIX = "-图组.jpg"
+NOT_SAVED = "这套研究时没存下帖子的正文和评论。"
+DIRECTIONS_STYLE = (".post{margin:12px 0}.post-title{font-size:18px;margin:8px 0}.post-facts{color:#8a7f70;font-size:14px}"
+                    ".post-text{white-space:pre-wrap;font-size:15px;line-height:1.7;background:#FBF8F3;padding:10px 12px;border-radius:6px}"
+                    ".comments{padding-left:22px}.comment{margin:6px 0;white-space:pre-wrap}.comment-who{color:#8a7f70}.comment-likes{color:#b3261e;font-size:13px}"
+                    ".not-saved,.comments-problem{color:#8a7f70}.originals{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:4px 0 10px}"
+                    ".originals img{cursor:zoom-in}"
+                    ".viewer{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;touch-action:pan-y pinch-zoom}"
+                    ".viewer[hidden]{display:none}.viewer-image{max-width:100%;max-height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}"
+                    ".viewer button{position:absolute;width:48px;height:48px;border:0;border-radius:24px;background:rgba(255,255,255,.18);color:#fff;font-size:30px;line-height:48px;cursor:pointer}"
+                    ".viewer-close{top:12px;right:12px}.viewer-prev{left:12px;top:calc(50% - 24px)}.viewer-next{right:12px;top:calc(50% - 24px)}"
+                    ".viewer-count{position:absolute;left:0;right:0;bottom:14px;margin:0;text-align:center;color:#fff;font-size:15px}"
+                    "@media print{.viewer{display:none!important}}")
+# One viewer for the page (issue 308, the owner 2026-12-12): a click opens the picture large on the same page; previous and next,
+# the arrow keys or a swipe move through that post's pictures (wrapping round), Esc, the cross or the dark background close it.
+VIEWER = ('<div class="viewer" hidden><button class="viewer-close" aria-label="关闭">✕</button>'
+          '<button class="viewer-prev" aria-label="上一张">‹</button><img class="viewer-image" alt="">'
+          '<button class="viewer-next" aria-label="下一张">›</button><p class="viewer-count"></p></div>\n<script>(function(){'
+          'var v=document.querySelector(".viewer"),img=v.querySelector(".viewer-image"),count=v.querySelector(".viewer-count"),'
+          'list=[],i=0,x0=null,swiped=false;'
+          'function show(n){i=(n+list.length)%list.length;img.src=list[i].getAttribute("href");count.textContent=(i+1)+" / "+list.length;}'
+          'function close(){v.hidden=true;document.body.style.overflow="";}'
+          'document.querySelectorAll(".originals").forEach(function(strip){var links=[].slice.call(strip.querySelectorAll("a.original"));'
+          'links.forEach(function(a,n){a.addEventListener("click",function(ev){ev.preventDefault();list=links;v.hidden=false;'
+          'document.body.style.overflow="hidden";show(n);});});});'
+          'v.querySelector(".viewer-prev").addEventListener("click",function(){show(i-1);});'
+          'v.querySelector(".viewer-next").addEventListener("click",function(){show(i+1);});'
+          'v.querySelector(".viewer-close").addEventListener("click",close);'
+          'v.addEventListener("click",function(ev){if(ev.target===v&&!swiped)close();swiped=false;});'
+          'v.addEventListener("pointerdown",function(ev){swiped=false;if(ev.target.tagName!=="BUTTON")x0=ev.clientX;});'
+          'v.addEventListener("pointerup",function(ev){if(x0===null)return;var dx=ev.clientX-x0;x0=null;'
+          'if(Math.abs(dx)>40){swiped=true;show(i+(dx<0?1:-1));}});'
+          'img.addEventListener("dragstart",function(ev){ev.preventDefault();});'
+          'document.addEventListener("keydown",function(ev){if(v.hidden)return;if(ev.key==="ArrowRight")show(i+1);'
+          'else if(ev.key==="ArrowLeft")show(i-1);else if(ev.key==="Escape")close();});'
+          '})();</script>\n')
+
+
+def set_folder(plan: Path, sets_folder: Path, image: str) -> Path | None:
+    """The studied set's own folder: `<set folder>-图组.jpg` names it; the brand's image-sets first, then the sets folder."""
+    if not image.endswith(OVERVIEW_SUFFIX):
+        return None
+    name, where = image[:-len(OVERVIEW_SUFFIX)], plan.resolve().parents
+    places = [sets_folder]
+    if len(where) > 3 and where[0].name == "photo-scene" and where[1].name.startswith("帖子"):
+        places.insert(0, where[3] / "品牌资料" / "对标笔记库" / "image-sets")
+    return next((place / name for place in places if (place / name).is_dir()), None)
+
+
+def originals_html(pictures: list[Path], page: Path) -> str:
+    """The set's original pictures once, in order, linked where they are (relative to the page); the viewer opens them."""
+    links = []
+    for picture in pictures:
+        href = quote(os.path.relpath(picture, page.parent).replace(os.sep, "/"))
+        links.append(f'<a class="original" href="{href}"><img src="{href}" alt="{e(picture.name)}"></a>')
+    return '<div class="originals">' + "".join(links) + "</div>"
+
+
+def post_html(folder: Path | None) -> str:
+    """The post's own words and numbers from post.json, unchanged; one line when the study did not save them."""
+    data = folder / "post.json" if folder else None
+    if not (data and data.is_file()):
+        return f'<p class="not-saved">{NOT_SAVED}</p>'
+    d = json.loads(data.read_text(encoding="utf-8"))
+    facts = "　".join(([f"发布 {d['posted']}"] if d.get("posted") else []) +
+                     [f"点赞 {d['likes']}", f"收藏 {d['saves']}", f"转发 {d['shares']}", f"评论 {d['comments']}"])
+    comments = "".join(f'<li class="comment"><span class="comment-who">{e(c["nickname"])}</span>：<span class="comment-text">{e(c["text"])}</span>'
+                       f'　<span class="comment-likes">赞 {c["likes"]}</span></li>' for c in d["top_comments"])
+    return (f'<div class="post"><h4 class="post-title">{e(d["title"])}</h4><p class="post-facts">{e(facts)}</p>'
+            f'<div class="post-text">{e(d["text"])}</div>'
+            + (f'<h4>点赞最多的评论</h4><ol class="comments">{comments}</ol>' if comments else "")
+            + (f'<p class="comments-problem">评论没取到：{e(d["comments_problem"])}</p>' if d.get("comments_problem") else "") + '</div>')
+
+
 def build_directions_page(plan: Path, sets_folder: Path, page: Path) -> str:
     """Every studied set as a choice, lettered in the order of the table (issue 305). Needs only the 研究的图集 table."""
     text = plan.read_text(encoding="utf-8")
@@ -667,16 +749,20 @@ def build_directions_page(plan: Path, sets_folder: Path, page: Path) -> str:
         if not row["并排图"] or not image.is_file():
             _die(f"「研究的图集」图集 {row['图集']}：并排图「{row['并排图']}」不在磁盘上（找过 {sets_folder}）")
         letter = chr(ord("A") + i)
+        folder = set_folder(plan, sets_folder, row["并排图"])
+        pictures = sorted(folder.glob("[0-9][0-9].jpg")) if folder else []
         path = os.path.relpath(image, page.parent).replace(os.sep, "/")
+        shown = (originals_html(pictures, page) if pictures  # the overview only when the originals are not found: no picture twice
+                 else f'<img class="cover-image" src="{quote(path)}" alt="{e(row["图集"])}">')
         articles.append(f'<article class="cover" data-direction="{letter}"><h3 class="cover-label">{letter}　{e(row["图集"])}</h3>'
-                        f'<img class="cover-image" src="{quote(path)}" alt="{e(row["图集"])}"><p>{e(row["借什么"])}</p>'
-                        f'<p class="lead">点赞 {e(row["点赞"])}　收藏 {e(row["收藏"])}</p></article>')
+                        f'{shown}<p>{e(row["借什么"])}</p><p class="lead">点赞 {e(row["点赞"])}　收藏 {e(row["收藏"])}</p>'
+                        f'{post_html(folder)}</article>')
     return (
         '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        f'<title>{e(title)}</title><style>{STYLE}</style></head><body><div class="wrap"><h1>{e(title)}</h1>\n'
+        f'<title>{e(title)}</title><style>{STYLE}{DIRECTIONS_STYLE}</style></head><body><div class="wrap"><h1>{e(title)}</h1>\n'
         '<h2>选一个方向</h2>\n<p class="lead">整篇照选定的这一个来。都不合适，就给自己的参考图。</p>\n'
-        '<div class="covers">\n' + "\n".join(articles) + '\n</div>\n</div></body></html>\n')
+        '<div class="covers">\n' + "\n".join(articles) + '\n</div>\n</div>\n' + VIEWER + '</body></html>\n')
 
 
 def build_covers_page(plan: Path, images: Path, page: Path, mix: str | None = None, one_row: bool = False) -> str:
@@ -910,6 +996,7 @@ def cmd_build(a) -> int:
 
 
 PDF_LIMIT_MB = 8.0  # a review PDF over this is stopped and the largest images named (issue 145)
+PDF_ORIGINALS_LIMIT_MB = 40.0  # with --originals every picture keeps its own pixels, so card text can be zoomed (issue 308)
 PDF_LONG_EDGE = 1400  # the page shows a picture about 700 px wide; twice that stays sharp on a phone
 PDF_BROWSERS = (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
                 r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
@@ -972,6 +1059,27 @@ def small_copy(src: Path, dest: Path) -> int:
     return dest.stat().st_size
 
 
+def original_copy(src: Path, tmp: Path, n: int) -> Path:
+    """The picture at its own pixels for the PDF, never resized: a JPEG or PNG as its own bytes; any other kind (the study's
+    pictures are WebP files named NN.jpg) as a JPEG of the same size, because the browser stores those uncompressed (issue 308)."""
+    try:
+        from PIL import Image
+    except ImportError:  # shortcut: without Pillow every picture goes in as its own bytes; install Pillow if WebP PDFs get too big
+        Image = None
+    if Image is not None:
+        with Image.open(src) as im:
+            if im.format not in ("JPEG", "PNG"):
+                rgba = im.convert("RGBA")
+                flat = Image.new("RGB", rgba.size, "white")
+                flat.paste(rgba, mask=rgba.split()[-1])
+                dest = tmp / f"{n}.jpg"
+                flat.save(dest, "JPEG", quality=95)
+                return dest
+    dest = tmp / f"{n}{src.suffix}"
+    shutil.copyfile(src, dest)
+    return dest
+
+
 def cmd_pdf(a) -> int:
     page = Path(a.page)
     if not page.is_file():
@@ -980,9 +1088,11 @@ def cmd_pdf(a) -> int:
     if not browser:
         _die("no Edge or Chrome found to print the page with")
     out = Path(a.output) if a.output else page.with_suffix(".pdf")
+    limit = a.limit_mb if a.limit_mb is not None else PDF_ORIGINALS_LIMIT_MB if a.originals else PDF_LIMIT_MB
     with scratch_folder() as tmp:
         tmp = Path(tmp)
         copies: dict[str, int] = {}
+        made: dict[Path, str] = {}  # a picture shown twice is copied once
 
         def swap(m):
             ref = m.group(2)
@@ -991,9 +1101,15 @@ def cmd_pdf(a) -> int:
             src = (page.parent / unquote(ref)).resolve()
             if not src.is_file():
                 _die(f"picture not found: {src} (named in {page.name})")
-            dest = tmp / f"{len(copies)}.jpg"
-            copies[src.name] = small_copy(src, dest)
-            return m.group(1) + browser_uri(dest) + m.group(3)
+            if src not in made:
+                if a.originals:  # in the scratch folder the browser can read (also under WSL)
+                    dest = original_copy(src, tmp, len(made))
+                    copies[src.name] = dest.stat().st_size
+                else:
+                    dest = tmp / f"{len(made)}.jpg"
+                    copies[src.name] = small_copy(src, dest)
+                made[src] = browser_uri(dest)
+            return m.group(1) + made[src] + m.group(3)
 
         html_text = IMG_SRC.sub(swap, page.read_text(encoding="utf-8")).replace(' loading="lazy"', "")
         work_page = tmp / "page.html"
@@ -1006,10 +1122,10 @@ def cmd_pdf(a) -> int:
         out.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(printed, out)
     size = out.stat().st_size
-    print(f"OK: {out} ({size / 1048576:.1f} MB, {len(copies)} pictures as small copies)")
-    if size > a.limit_mb * 1048576:
+    print(f"OK: {out} ({size / 1048576:.1f} MB, {len(made)} pictures {'at their original size' if a.originals else 'as small copies'})")
+    if size > limit * 1048576:
         biggest = ", ".join(f"{n} ({b // 1024} KB)" for n, b in sorted(copies.items(), key=lambda kv: -kv[1])[:5])
-        _die(f"the PDF is {size / 1048576:.1f} MB, over the {a.limit_mb} MB limit. Largest pictures: {biggest or 'none'}")
+        _die(f"the PDF is {size / 1048576:.1f} MB, over the {limit} MB limit. Largest pictures: {biggest or 'none'}")
     return 0
 
 
@@ -1041,10 +1157,12 @@ def main() -> int:
     t.add_argument("--checks-folder", help="the folder of card-<卡>.md check files and the set check set.md (default: checks/ beside the plan)")
     t.add_argument("-o", "--output", help="the page to write (default: beside the plan)")
     t.set_defaults(func=cmd_set)
-    d = sub.add_parser("pdf", help="print the built plan page to a PDF that carries small copies of the images, not the originals")
-    d.add_argument("--page", required=True, help="the built plan page (the .html)")
+    d = sub.add_parser("pdf", help="print a built page to a PDF that carries small copies of the images (--originals: the originals)")
+    d.add_argument("--page", required=True, help="the built page (the .html)")
     d.add_argument("-o", "--output", help="the PDF to write (default: beside the page, same name)")
-    d.add_argument("--limit-mb", type=float, default=PDF_LIMIT_MB, help="stop if the PDF is bigger than this (default 8)")
+    d.add_argument("--originals", action="store_true",
+                   help="put every picture in at its original pixels, never a small copy (the directions page; the plan page keeps small copies)")
+    d.add_argument("--limit-mb", type=float, help="stop if the PDF is bigger than this (default 8, or 40 with --originals)")
     d.set_defaults(func=cmd_pdf)
     a = ap.parse_args()
     if not getattr(a, "func", None):

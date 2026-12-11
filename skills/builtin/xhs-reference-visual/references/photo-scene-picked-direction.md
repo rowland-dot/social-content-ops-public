@@ -6,11 +6,13 @@
 
 ## 1. 研究完，先让人选方向
 
-1. 照 [photo-scene-topic-study.md](photo-scene-topic-study.md) 研究。`set-plan.md` 先只写标题和 `## 研究的图集`。“借什么”一句话写清这套的场景、光和镜头，让人看了能选。
-2. 建页，交给用户，停下：
+1. 照 [photo-scene-topic-study.md](photo-scene-topic-study.md) 研究。`set-plan.md` 先只写标题和 `## 研究的图集`。“借什么”一句话写清这套的场景、光和镜头，让人看了能选。研究存下的每一套都是 `## 研究的图集` 的一行，也就是方向页上的一个选择，一套也不漏；哪套不太合这篇，在“借什么”里写为什么。
+2. 建页和它的 PDF，交给用户，停下：
    ```
    python3 skills/builtin/xhs-reference-visual/scripts/plan_page.py directions --plan <set-plan.md> [--sets-folder <并排图文件夹>]
+   python3 skills/builtin/xhs-reference-visual/scripts/plan_page.py pdf --page <方向选择页.html> --originals
    ```
+   页上每套有帖子的标题、正文、日期、赞藏转评和点赞最多的五条评论，都是原话；每套的原图只排一次，点一下在本页放大，可左右翻。`--originals` 让 PDF 里的图保持原像素（上限 40 MB）；计划页的 PDF 不加。
 3. 方向只由人选，只选一个，Easel 不替人选。方向页上的 A、B、C… 只是图集的号，不是封面的 A 到 D；他回字母，就写成对应的图集名，并把图集名说回给他。都不合适，就用他们给的参考图：存进 `assets/ref-*`，并排图也拷一份放进 `image-sets/`，在 `## 研究的图集` 加一行，点赞、收藏、合计写“—”。
 4. 选了以后写 `## 选定的方向`，一张表一行（`| 图集 | 谁选的 | 日期 | 原话 | 给 Codex 看的图 |`，不写成一句话）：图集名一字不差，谁选的，日期，原话。“给 Codex 看的图”写路径（从计划文件夹算起），几张用“、”分开，没有写“无”。团队自己的参考图写进去；对标帖子的图，选的人说要给才写；并排总览图从不写。每张卡都传这几张，卡的一行里写的图片文件名只是字，不会传。
 

@@ -96,10 +96,12 @@ class Calls:
         self.downloads: list = []    # the addresses fetched, in order
         self.ocr: list = []
         self.diandian: list = []
+        self.comments: list = []     # the note ids whose comments were asked for (issue 308)
 
 
-def make_deps(posts=None, *, fail_read_at=None, fail_download=None, fail_search=None):
-    """fail_read_at: {n: exception} raised on the n-th read of this run. fail_download: {url fragment: exception}."""
+def make_deps(posts=None, *, fail_read_at=None, fail_download=None, fail_search=None, read_extra=None, comments=None):
+    """fail_read_at: {n: exception} raised on the n-th read of this run. fail_download: {url fragment: exception}.
+    read_extra: fields laid over every read answer. comments: note id -> the comments answer (default: none)."""
     calls = Calls()
     fail_read_at = fail_read_at or {}
     fail_download = fail_download or {}
@@ -115,7 +117,12 @@ def make_deps(posts=None, *, fail_read_at=None, fail_download=None, fail_search=
         calls.reads.append(pid)
         if len(calls.reads) in fail_read_at:
             raise fail_read_at[len(calls.reads)]
-        return read_answer(pid, posts)
+        return {**read_answer(pid, posts), **(read_extra or {})}
+
+    def comments_read(link):
+        pid = re.search(r"/explore/([A-Za-z0-9_-]+)", link).group(1)
+        calls.comments.append(pid)
+        return comments(pid) if comments else []
 
     def download(url, dest):
         calls.downloads.append(url)
@@ -135,7 +142,7 @@ def make_deps(posts=None, *, fail_read_at=None, fail_download=None, fail_search=
     note = rn.Deps(read=read, download=download, ocr=ocr, video_duration=lambda v: 1.0, grab_frame=lambda *a: None,
                    scene_times=lambda v: [], contact_sheet=lambda *a: None,
                    transcribe=lambda v, s: {"text": "", "partial": False, "segments": []}, diandian=diandian)
-    return st.StudyDeps(search=search, note=note), calls
+    return st.StudyDeps(search=search, note=note, comments=comments_read), calls
 
 
 def folders(tmp_path):
@@ -176,7 +183,7 @@ def test_a_study_of_eight_posts_with_n_5_saves_the_top_five_by_likes_plus_favour
         # post order: image k is the k-th image the read listed
         assert [Image.open(folder / f"{k:02d}.jpg").getpixel((0, 0))[0] for k in range(1, count + 1)] == [k * 20 + 10 for k in range(1, count + 1)]
     assert [s["folder"] for s in result["sets"]] == expected
-    assert result["reads_used"] == 6                      # one search and five reads
+    assert result["reads_used"] == 11                     # one search, five reads and five comments reads (issue 308)
 
 
 def test_the_set_carries_a_contact_sheet_and_a_record_naming_the_post(tmp_path):
@@ -240,6 +247,8 @@ def test_every_download_goes_through_the_guards_file_download_step_and_leaves_on
         d = os.environ["STAND_IN"]
         if sys.argv[1] == "search":
             sys.stdout.write(open(d + "/search.json", encoding="utf-8").read())
+        elif sys.argv[1] == "comments":
+            sys.stdout.write("[]")
         else:
             pid = sys.argv[2].split("/explore/")[1].split("?")[0]
             sys.stdout.write(open(d + "/notes/" + pid + ".json", encoding="utf-8").read())
@@ -259,6 +268,7 @@ def test_every_download_goes_through_the_guards_file_download_step_and_leaves_on
     assert sum(1 for line in log if line.endswith(" ok fetch-file")) == total_images
     assert sum(1 for line in log if line.endswith(" ok search")) == 1
     assert sum(1 for line in log if line.endswith(" ok read")) == 5
+    assert sum(1 for line in log if line.endswith(" ok comments")) == 5   # issue 308: the comments go through the guard too
     assert [s["folder"] for s in result["sets"]] == [set_name(i, pid) for i, pid in enumerate(TOP_FIVE, start=1)]
     assert result["problems"] == []
 
@@ -373,7 +383,7 @@ def test_a_guard_stop_mid_study_stops_at_once_keeps_the_saved_sets_and_says_wher
     assert result["stopped"]["pick"] == 3 and words in result["stopped"]["reason"]
     index = (study_dir / "index.md").read_text(encoding="utf-8")
     assert "标题-p6" in index and words in index          # where it stopped, and why
-    assert result["reads_used"] == 3                      # the search and two reads; the refused read was not spent
+    assert result["reads_used"] == 5                      # the search, two reads and their two comments reads; the refused read was not spent
 
 
 def test_a_safety_signal_during_a_file_download_stops_the_study_too(tmp_path):
@@ -401,7 +411,7 @@ def test_a_rerun_after_a_stop_spends_no_second_search_and_reads_no_saved_post_ag
     assert calls.reads == TOP_FIVE[2:]                    # picks 3, 4, 5 only
     assert [s["folder"] for s in result["sets"]] == [set_name(i, pid) for i, pid in enumerate(TOP_FIVE, start=1)]
     assert result["status"] == "incomplete" and result["stopped"] is None
-    assert result["reads_used"] == 6                      # 1 search + 2 reads, then 3 more
+    assert result["reads_used"] == 11                     # 1 search + 2 reads and 2 comments reads, then 3 more of each
 
 
 def test_a_rerun_of_a_finished_study_touches_nothing_on_the_platform(tmp_path):
@@ -409,8 +419,8 @@ def test_a_rerun_of_a_finished_study_touches_nothing_on_the_platform(tmp_path):
     study(tmp_path, deps)
     again, calls = make_deps()
     result = study(tmp_path, again)
-    assert calls.searches == [] and calls.reads == [] and calls.downloads == []
-    assert result["reads_used"] == 6
+    assert calls.searches == [] and calls.reads == [] and calls.downloads == [] and calls.comments == []
+    assert result["reads_used"] == 11
 
 
 def test_a_video_post_in_the_picks_is_skipped_as_a_set_and_the_index_says_so(tmp_path):
