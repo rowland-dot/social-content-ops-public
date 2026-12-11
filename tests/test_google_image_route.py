@@ -255,7 +255,8 @@ def test_codex_realistic_route_call_sends_exactly_the_same_command_and_prompt(wo
     [call] = world.codex_calls()
     assert call["argv"] == [*CODEX_BASE_ARGV, "-i", str(product)]
     assert call["stdin"] == ("Use your built-in image_gen tool to edit the attached image: on a kitchen bench "
-                             "A real phone photo, natural daylight. No text.\n"
+                             "A real phone photo, natural daylight. No text. "
+                             "去AI感执行：柔和漫反射、克制色彩、真实材质、无重复伪纹理；保留品牌色。\n"  # issue 314
                              "Aspect ratio: 1:1.\n" + CODEX_RULES)
 
 

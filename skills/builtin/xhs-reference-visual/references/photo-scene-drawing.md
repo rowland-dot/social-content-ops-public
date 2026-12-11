@@ -36,7 +36,7 @@ python skills/shared/scripts/ai_image.py img2img --prompt "…" --image <画像�
 ## 提示词文件：两部分，次序不变（issue 112）
 
 1. `## Part 1 — the user's words`：这张卡用得上的请求和裁定，整句照抄，不翻译、不缩短、不合并，写谁说的、哪天。标着是 Claude 建议的放第二部分。
-2. `## Part 2 — Easel's additions, not the user's words`：其余要求，每条写来源。用户的风格词只管它点名的那一项，“柔光”不变成对颜色或道具的禁令。资料包固定的去 AI 感那句也在这里。
+2. `## Part 2 — Easel's additions, not the user's words`：其余要求，每条写来源，按资料包 `playbook/EXECUTION-BRIEF.md` 模板的各栏写（模板原样不动；“与其他图片的背景区别”一栏不写，整套一个地方）。用户的风格词只管它点名的那一项，“柔光”不变成对颜色或道具的禁令。模板里固定的那句去 AI 感的话（“柔和漫反射、克制色彩、真实材质…”）写在这里，不写成用户说的（issue 314，恢复 12-08 之前的写法）。
 
 第二部分写：
 - 风格锁，照套系计划一字不改。旧计划没有这一段，就照 [photo-scene-setting.md](photo-scene-setting.md) 的“风格锁”一节，用计划已定的内容写一份，整套用同一份，不因此停下。再写三行（issue 157）：只有图 1 这一个商品；这张卡从每张参考图借什么具体特征；不要每张参考图的什么（商品、人物、手、字）。 提示词从不提包装上的字，也不为留住标签要浅景深。

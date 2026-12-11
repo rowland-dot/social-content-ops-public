@@ -97,6 +97,17 @@ def test_the_words_of_a_person_go_in_unchanged(scene):
     assert words in sent and CARD_2[3] in sent
 
 
+def test_every_card_and_cover_request_ends_its_plan_part_with_the_package_standard_copied_by_the_command(scene):
+    """Issue 314: the package's section-六 paragraph follows the plan's row, before the words of a person."""
+    sys.path.insert(0, str(DRAW.parent))
+    import house_standard
+    standard = house_standard.block()
+    for which in (("--card", "2"), ("--cover", "B")):
+        assert standard in request(draw(scene, *which)), which
+    sent = request(draw(scene, "--card", "2", "--say", "再近一点"))
+    assert sent.index(CARD_2[3]) < sent.index(standard) < sent.index("再近一点")
+
+
 def test_changing_a_liked_picture_sends_only_the_words(scene):
     proc = draw(scene, "--card", "2", "--product", str(scene / "pack.png"), "--base", str(scene / "pack.png"), "--say", "把勺子拿走")
     assert request(proc).strip() == "把勺子拿走"

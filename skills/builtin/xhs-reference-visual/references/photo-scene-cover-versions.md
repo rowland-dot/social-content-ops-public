@@ -12,7 +12,7 @@
   - 要放标题的图，一句留白；封面以外的卡，一句封面的角落、台面和光，只换机位和主体（issue 301）；
   - 用户对这张图说的原话，照抄（issue 112），放不下就停下来报告。
 - 不写风格锁和三行说明，不限光影、虚实和普通的东西。
-- 命令：`python skills/shared/scripts/ai_image.py img2img --route realistic --prompt "…" --image <商品照> --size 3:4 --output …`。脚本自己补 “A real phone photo, natural daylight. No text.”；请求超过 600 个字符，或多带别的参考图，都拒绝。改已批准的写实卡，或包装重出两次仍不对时（见 [photo-scene-approvals.md](photo-scene-approvals.md)），多带 `--base-image`。
+- 命令：`python skills/shared/scripts/ai_image.py img2img --route realistic --prompt "…" --image <商品照> --size 3:4 --output …`。脚本自己补 “A real phone photo, natural daylight. No text.” 和资料包执行说明模板里去AI感那一行原文（issue 314）；请求超过 600 个字符，或多带别的参考图，都拒绝。改已批准的写实卡，或包装重出两次仍不对时（见 [photo-scene-approvals.md](photo-scene-approvals.md)），多带 `--base-image`。
 - 后面的卡要出现封面的房间或已画过的东西，多带 `--start-image <选定的写实封面>`（传哪张，见 approvals 那页的“起点图”）；只收这条路线在这篇帖子里画出的原图，可以和 `--identity-image` 一起给，脚本照补固定的那句（issue 301）。
 - 后面的卡露脸时多带 `--identity-image <选定的写实封面>`（封面没露脸就用第一张露脸的卡），保持同一个人；只收这条路线在这篇帖子里画出的原图，不收设过字的，也不和 `--base-image` 一起给。
 - 没有商品的卡不给 `--image`（什么图都不带时用 `text2img --route realistic`），脚本再补 “No product or packaging in the picture.”。

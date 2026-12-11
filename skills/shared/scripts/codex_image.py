@@ -365,7 +365,18 @@ def realistic_prompt(prompt: str, output: str, images: list[str], others: bool, 
             f" The realistic route takes at most {MAX_REALISTIC_CHARS} characters.")
     if base:
         return prompt
-    return f"{prompt} {REALISTIC_TAIL}" if images else f"{prompt} {REALISTIC_NO_PRODUCT} {REALISTIC_TAIL}"
+    fixed = f"{prompt} {REALISTIC_TAIL}" if images else f"{prompt} {REALISTIC_NO_PRODUCT} {REALISTIC_TAIL}"
+    return f"{fixed} {_house_standard()}"
+
+
+def _house_standard() -> str:
+    """issue 314：写实路线只给照片场景帖用，所以从那个技能的资料包里原样带上执行说明模板里去AI感那一行（恢复到 12-08 之前每张请求都带的水平）；找不到就不出图。"""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1].parent / "builtin" / "xhs-reference-visual" / "scripts"))
+    import house_standard
+    try:
+        return house_standard.block()
+    except house_standard.StandardMissing as exc:
+        raise CodexImageError(str(exc)) from None
 
 
 def require_post_images(output: str) -> None:

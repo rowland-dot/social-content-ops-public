@@ -4,7 +4,7 @@
 Only for a post whose set plan holds one picked direction (`## 选定的方向`). The request Codex gets is the card's row of
 逐张计划, copied out of the plan by this script: nobody rewords it on the way. A cover adds four cells of its own row of
 封面方向; its notes about the other covers stay behind, because naming them asks for several pictures in one. The plan's
-judgement section (`## 判断标准`) is never sent. The picture itself is drawn by the shared picture command (ai_image.py),
+judgement section (`## 判断标准`) is never sent. The package's fixed de-AI line (house_standard.py, issue 314) follows the row. The picture itself is drawn by the shared picture command (ai_image.py),
 called as it is, so every guard of that command holds.
 
 Usage:
@@ -30,6 +30,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from plan_page import AXES, PICK, _die, check_first_card, picked_direction, rows_of, tables  # noqa: E402
 from prompt_check import hits  # noqa: E402
 from output_paths import OutputPathError, validate_output_path  # noqa: E402  (plan_page puts the shared scripts on the path)
+from house_standard import StandardMissing, block  # noqa: E402
 
 AI_IMAGE = Path(__file__).resolve().parents[3] / "shared" / "scripts" / "ai_image.py"
 FIXED = "按下面这张图的计划，画一张真实拍出来的照片，照着计划画。图上不写任何字。"
@@ -64,6 +65,10 @@ def build_request(rows: dict, card: str | None, cover: str | None, product: bool
     built = hits("\n".join(out))
     if built:
         _die(f"计划的这一行在教 Codex 手或身体怎么长：「{built[0][1]}」。只写谁、在做什么；量度写进「判断标准」")
+    try:
+        out += ["", block()]
+    except StandardMissing as exc:
+        _die(str(exc))
     if say:
         out += ["", f"看过上一张的人说：{say}"]
     return "\n".join(out)
