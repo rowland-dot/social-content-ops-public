@@ -67,6 +67,7 @@ SECTIONS = {
     "选定的方向": ["图集", "谁选的", "日期", "原话", "给 Codex 看的图"],
 }
 PICK, JUDGEMENT = "选定的方向", "判断标准"  # issue 305: both in the plan of a post that follows one picked direction, or neither
+STANDING_CHECKS = ("商品的状态", "日常东西像真的", "每张卡同一样东西")  # the owner, 2026-12-12: a line of each in every judgement
 OTHER_COVERS = re.compile(r"(?:方向|封面)\s*[ABCD](?![A-Za-z])")
 DIRECTIONS_PAGE_NAME = "方向选择页.html"
 NO_ICONS = "这套不用图标"
@@ -615,6 +616,10 @@ def build_page(plan: Path, sets_folder: Path, page: Path, copy_file: str | None 
              "照 skills/builtin/xhs-reference-visual/references/photo-scene-picked-direction.md 做")
     if any(h == JUDGEMENT for _, h in headings) and not section_lines(plan, JUDGEMENT):
         _die(f"{plan.name}「{JUDGEMENT}」：这一段是空的。{LAYOUT_HINT}")
+    if any(h == JUDGEMENT for _, h in headings):
+        for check in STANDING_CHECKS:
+            if not any(re.search(rf"{check}[：:*`\s]*\w", line) for line in section_lines(plan, JUDGEMENT)):
+                _die(f"{plan.name}「{JUDGEMENT}」缺一条「{check}：」，后面写这篇的具体东西（写法见 skills/builtin/xhs-reference-visual/references/photo-scene-picked-direction.md）")
     check_heading_commas(text)
     copy = find_copy(plan, copy_file)
     pictures = named_pictures(text, plan, plan.name)

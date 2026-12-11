@@ -16,7 +16,8 @@ SKILL = SCRIPT.parents[1]
 
 PICK_HEAD = "| 图集 | 谁选的 | 日期 | 原话 | 给 Codex 看的图 |\n|---|---|---|---|---|\n"
 PICK_ROW = "| 套A（冷水化开） | 负责人 | 2026-12-12 | 选 A，要这种光 | 无 |\n"
-JUDGEMENT = "- 看得出是早上的光\n- 手正常，五根手指\n"
+STANDING = ("商品的状态", "日常东西像真的", "每张卡同一样东西")  # the owner, 2026-12-12: in every post's judgement
+JUDGEMENT = "- 看得出是早上的光\n- 手正常，五根手指\n" + "".join(f"- {s}：这篇的具体东西\n" for s in STANDING)
 COVERS = (
     "| A | 套A（冷水化开） | 俯拍 | 近景 | 量勺里的粉 |  | 一勺粉 | 和另外三个不同 |\n"
     "| B | 套A（冷水化开） | 平视 | 中景 | 整个台面 |  | 一杯水 | 和另外三个不同 |\n"
@@ -75,6 +76,13 @@ def test_an_empty_judgement_an_empty_pick_cell_two_picks_or_an_unknown_set_stop_
     stops(_plan.build(work, picked_plan(**bad)), "判断标准" if "judgement" in bad else "选定的方向")
 
 
+@pytest.mark.parametrize("check", STANDING)
+def test_a_judgement_without_one_of_the_three_standing_checks_stops_the_build(work, check):
+    line = f"- {check}：这篇的具体东西\n"
+    stops(_plan.build(work, picked_plan(judgement=JUDGEMENT.replace(line, ""))), "判断标准", check)
+    stops(_plan.build(work, picked_plan(judgement=JUDGEMENT.replace(line, f"- {check}：\n"))), "判断标准", check)  # named, nothing said
+
+
 def test_a_pick_written_as_a_sentence_stops_the_build(work):
     stops(_plan.build(work, picked_plan().replace(PICK_HEAD + PICK_ROW, "负责人选了套A。\n")), "选定的方向", "给 Codex 看的图")
 
@@ -122,7 +130,8 @@ def test_a_new_plan_without_a_pick_stops_and_one_whose_plan_page_already_exists_
 def test_every_new_post_takes_the_page_and_it_names_both_commands():
     page = (SKILL / "references" / "photo-scene-picked-direction.md").read_text(encoding="utf-8")
     skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-    for must in ("每篇新帖子都走这一页", "plan_page.py directions", "draw_card.py", "从不传给 Codex"):
+    for must in ("每篇新帖子都走这一页", "plan_page.py directions", "draw_card.py", "从不传给 Codex",
+                 "商品的状态", "日常东西像真的", "每张卡同一样东西"):
         assert must in page, must
     assert "试用" not in page + skill
     assert "方向" in re.search(r"\*\*停下的地方：\*\*(.*)", skill).group(1).split("计划页")[0]
