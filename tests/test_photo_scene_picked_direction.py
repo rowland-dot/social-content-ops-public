@@ -258,3 +258,13 @@ def test_finding_21_the_two_fixed_headings_are_named_and_the_real_size_is_writte
 def test_finding_24_the_letters_on_the_directions_page_are_not_the_cover_letters():
     line = line_with(page("picked-direction"), "图集的号")
     assert "封面" in line and "图集名" in line
+
+
+def test_each_cover_row_and_each_cover_are_set_beside_the_picked_sets_own_pictures():
+    """Issue 310: the plan's cover rows and the drawn covers are compared with the picked set's pictures, not only with the plan."""
+    page = (SKILL / "references" / "photo-scene-picked-direction.md").read_text(encoding="utf-8")
+    plan, check = page.split("## 2. 计划")[1].split("## 3. 画")[0], page.split("## 4. 检查")[1].split("## 5.")[0]
+    assert "给人看计划页之前" in plan and "选定那一套的原图" in plan
+    assert "选定那一套的原图" in check
+    for must in ("主体", "取景", "姿势", "人", "整体样子"):
+        assert must in check.split("选定那一套的原图")[1].split("\n")[0], must
