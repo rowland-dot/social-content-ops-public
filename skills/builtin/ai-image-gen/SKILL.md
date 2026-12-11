@@ -6,6 +6,8 @@ layer: produce
 
 # ai-image-gen Skill
 
+> **出图引擎（issue 306）**：本页出图步骤里写的“Codex”，指项目设置 `IMG_PROVIDER` 选定的那个订阅出图引擎（`IMG_PROVIDER=codex` 或 `IMG_PROVIDER=google`）；两个引擎的命令、检查和限制一样，不用付费 key，一套图不混用两个引擎。
+
 > 通用 AI 文生图 / 图生图 / 图像变体。只走 Codex（ChatGPT 订阅）出图，不需要 API key，产物写入 `outputs/`。
 
 调用共享脚本 `skills/shared/scripts/ai_image.py`（纯标准库，无第三方依赖）。

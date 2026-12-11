@@ -32,8 +32,8 @@ def build_command(prompt: str, out, *, size, refs=()) -> list[str]:        # no 
 def generate_scene(prompt, out, *, size, refs=(), env=None, runner=subprocess.run, held_file=tmall_held.HELD_FILE):
     tmall_held.require_released("ai-image-gen", held_file)
     env = dict(os.environ if env is None else env)
-    if env.get("IMG_PROVIDER", "").strip().lower() != "codex":
-        raise PaidRouteRefused("IMG_PROVIDER=codex is not set; no paid image route is ever used")
+    if env.get("IMG_PROVIDER", "").strip().lower() not in ("codex", "google"):  # issue 306: the two subscription engines
+        raise PaidRouteRefused("neither IMG_PROVIDER=codex nor IMG_PROVIDER=google is set; no paid image route is ever used")
     runner(build_command(prompt, out, size=size, refs=refs), env=env, check=True)
 
 def stand_in_scene(out, size) -> None:

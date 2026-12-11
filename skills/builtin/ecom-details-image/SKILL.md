@@ -10,6 +10,8 @@ layer: produce
 
 # ecom-details-image Skill
 
+> **出图引擎（issue 306）**：本页出图步骤里写的“Codex”，指项目设置 `IMG_PROVIDER` 选定的那个订阅出图引擎（`IMG_PROVIDER=codex` 或 `IMG_PROVIDER=google`）；两个引擎的命令、检查和限制一样，不用付费 key，一套图不混用两个引擎。
+
 当用户需要视觉策略、图片 Prompt、商品主图、营销图、社媒图、广告图、电商 PDP 视觉，或要求直接 AI 生图时，使用这个 Skill。
 
 两种模式：

@@ -19,6 +19,8 @@ BUILTIN = REPO / "skills/builtin"
 AI_IMAGE_GEN = BUILTIN / "ai-image-gen/SKILL.md"
 ECOM = BUILTIN / "ecom-details-image/SKILL.md"
 SOURCING = BUILTIN / "xhs-note-creator/references/image-sourcing.md"
+TMALL = BUILTIN / "tmall-product-content/SKILL.md"
+REFERENCE_VISUAL = BUILTIN / "xhs-reference-visual/SKILL.md"
 
 # Literal names from the issue, plus the key variables that only a paid setup needs.
 FORBIDDEN = [
@@ -54,3 +56,17 @@ def test_the_skills_own_codex_route_document_check_still_passes(skill):
     r = subprocess.run([sys.executable, str(BUILTIN / skill / "codex-route.test.py")],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+# issue 306: the project now has two subscription engines, picked by IMG_PROVIDER. Every page that tells an agent
+# how to make a picture says once that "Codex" in its picture steps means the engine the setting picks.
+ENGINE_LINE = "出图引擎（issue 306）"
+
+
+@pytest.mark.parametrize("path", [AI_IMAGE_GEN, ECOM, SOURCING, TMALL, REFERENCE_VISUAL],
+                         ids=lambda p: p.parent.name + "/" + p.name)
+def test_the_page_says_codex_in_its_picture_steps_means_the_engine_the_setting_picks(path):
+    text = path.read_text(encoding="utf-8")
+    assert ENGINE_LINE in text, f"{path.relative_to(REPO)} has no engine line"
+    line = next(l for l in text.splitlines() if ENGINE_LINE in l)
+    assert "IMG_PROVIDER=codex" in line and "IMG_PROVIDER=google" in line, line

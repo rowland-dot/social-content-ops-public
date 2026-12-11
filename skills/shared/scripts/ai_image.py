@@ -583,7 +583,7 @@ def _codex_generate(args: argparse.Namespace, prompt: str, image: str | list[str
         if target:
             codex_image.require_pillow()  # 出图前先查，别出完图才发现没法缩放
         ratio = codex_image.ratio_from_size(args.size)
-        print(f"[codex] 经 Codex 订阅出图，共 {args.n} 张（每张约 1~3 分钟）...", file=sys.stderr)
+        print(codex_image.progress_line(args.n), file=sys.stderr)
         for rank, ref in enumerate(posts, 1):  # 提示词文件照这几行写下每张图的名次和指导
             said = f" 团队的原话：{ref['team_words']}" if ref["team_words"] else ""
             print(f"[codex] 帖子参考图 {rank}（{ref['label']}）：{ref['path']} —— {ref['line']}{said}",
@@ -852,12 +852,15 @@ def cmd_check(args: argparse.Namespace) -> None:
     if codex_image.enabled():
         ok, detail = codex_image.check()
         print("=== ai-image 配置检查（离线，不发起任何请求）===")
-        print("  provider = codex（ChatGPT 订阅；不需要 IMG_API_KEY，不按次计费）")
+        if codex_image.provider() == "google":
+            print("  provider = google（Google AI Pro 订阅，Nano Banana 3；不需要 key，不按次计费）")
+        else:
+            print("  provider = codex（ChatGPT 订阅；不需要 IMG_API_KEY，不按次计费）")
         print(f"  {'[已就绪]' if ok else '[缺失]'} {detail}")
         raise SystemExit(0 if ok else 2)
     print("=== ai-image 配置检查（离线，不发起任何请求）===")
-    print(f"  [缺失] 项目设置里没有 IMG_PROVIDER=codex。{codex_image.CODEX_ONLY_MESSAGE}")
-    print("\n[未就绪] 缺少：IMG_PROVIDER=codex")
+    print(f"  [缺失] 项目设置里没有 IMG_PROVIDER=codex 也没有 IMG_PROVIDER=google。{codex_image.CODEX_ONLY_MESSAGE}")
+    print("\n[未就绪] 缺少：IMG_PROVIDER=codex 或 IMG_PROVIDER=google")
     raise SystemExit(2)
     # 以下是原来的付费路线检查，已不会运行（issue 95）。
     base_url, base_from = resolve_config(ENV_BASE_URL)

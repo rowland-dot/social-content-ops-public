@@ -12,6 +12,7 @@
 #   on the real machine)
 #   EASEL_DISPLAY_FONT_DIR (where the display font is installed) and DISPLAY_FONT_SHA256 (the tests give it a
 #   stand-in's; never set it on the real machine)
+#   AGY_BIN (where the Antigravity tool is installed; the tests give it a stand-in's place)
 #   SETUP_CALL_CHECKS=0   skip the slow checks that drive the real programs (the tests use this; it prints SKIP)
 
 CHK_HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -407,6 +408,26 @@ check_codex() {
   # the login is a device approval on the ChatGPT page, which only the owner can give; this script never does it
   if codex login status >/dev/null 2>&1; then pass "Codex is logged in to ChatGPT"
   else note "Codex is not logged in to ChatGPT yet; that device login is the owner's one step and is not done by this script"; fi
+}
+
+# --- agy inside Linux (issue 306: Google's Antigravity command-line tool, the engine behind IMG_PROVIDER=google) ---
+# Installed by Google's own installer (the address is in setup.sh, the only script that downloads it), told to put the
+# program in the gateway's program folder. Its Google sign-in is a browser approval that only the owner can give.
+AGY_BIN=${AGY_BIN:-/usr/local/bin/agy}
+agy_prog_ok() { [ -f "$AGY_BIN" ] && [ -x "$AGY_BIN" ]; }
+# `agy usage` only answers with the plan's limits when it is signed in; it draws nothing and spends no allowance
+agy_signed_in() { timeout 30 "$AGY_BIN" usage </dev/null 2>/dev/null | grep -q 'Remaining'; }
+
+check_agy() {
+  STEP=agy
+  local on_path
+  if agy_prog_ok; then pass "$AGY_BIN is in place and executable"
+  else fail "$AGY_BIN is missing or not executable"; return 0; fi
+  on_path=$(env -i PATH="$LIBTV_GATEWAY_PATH" "$BASH" -c 'command -v agy' 2>/dev/null || true)
+  if [ "$on_path" = "$AGY_BIN" ]; then pass "the gateway's own PATH finds it at $on_path"
+  else fail "the gateway's own PATH ($LIBTV_GATEWAY_PATH) does not find it at $AGY_BIN (finds: ${on_path:-nothing})"; fi
+  if agy_signed_in; then pass "agy is signed in to Google (agy usage answers)"
+  else note "agy is not signed in to Google yet; that sign-in is a browser approval, the owner's one step, and is not done by this script"; fi
 }
 
 # --- no Hugging Face login, token, cache or endpoint (anonymous file downloads only) -------------------

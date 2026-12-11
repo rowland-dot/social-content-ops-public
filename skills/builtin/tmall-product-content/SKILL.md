@@ -6,6 +6,8 @@ layer: produce
 
 # 天猫商品内容（转化建议与改写，批准后做主图 + 商详页）
 
+**出图引擎（issue 306）**：本页出图步骤里写的“Codex”，指项目设置 `IMG_PROVIDER` 选定的那个订阅出图引擎（`IMG_PROVIDER=codex` 或 `IMG_PROVIDER=google`）；两个引擎的命令、检查和限制一样，不用付费 key，一套图不混用两个引擎。
+
 为一款产品先出一份转化方案：一句话诊断、买家在哪里流失、按 P0/P1/P2 排好的修改（带可直接用的示例文案）、整页改写和新增内容块，合规只在最后留一张很短的“上线前合规提示”清单（只是提示，不拦截任何一句话）。负责人批准文字之后，才用真实包装叠图做 5 张主图和 790 宽的详情页。规格：`work/docs/specs/2026-10-25-tmall-product-content-spec.md`。
 
 ## 什么时候用
@@ -118,7 +120,7 @@ python skills/builtin/tmall-product-content/scripts/tmall_note.py check <note> <
 | `tmall_facts.py` / `tmall_plan.py` / `tmall_note.py` | 1 | 查出问题（逐条列出） | 逐条修；`tmall_plan.py` 和 `tmall_facts.py` 缺文件时退出码 2，`tmall_facts.py` 的文件不是 JSON 时退出码 1 |
 | `tmall_flow.py compare-ruling` | 1 或 2 | 1：改到了没点名的部分；2：没开始改动记录、建议文件没通过检查，或点名的编号在建议文件里不存在 | 1 送回 Easel 重做；2 按提示的原因修，编号用 M1、D1、X1、K1、R1、Q1 或章节名 |
 | `HeldError` | 异常 | 工具还在搁置 | 跳过实时步骤，见上 |
-| `PaidRouteRefused` | 异常 | 没设 `IMG_PROVIDER=codex` | 停止，不用任何付费路线，告诉负责人 |
+| `PaidRouteRefused` | 异常 | 没设 `IMG_PROVIDER=codex` 也没设 `IMG_PROVIDER=google` | 停止，不用任何付费路线，告诉负责人 |
 | `PackNeedsCutout` | 异常 | 包装照不是透明抠图 | 停止；是否允许去背景由负责人定 |
 | `FontNotLicensed` | 异常 | 字体不在授权清单，或字重不是 400 和 700 | 换授权字体，不要绕过 |
 | `IconNotLicensed` | 异常 | 带进来的图标文件没有记录开放授权 | 图标用代码画；真要用文件，先把授权记进 `references/icons-licensed.json` |

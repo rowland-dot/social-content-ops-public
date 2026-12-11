@@ -141,6 +141,26 @@ EOF
   printf 'stand-in font file\n' > "$W/font.good"; printf 'a different stand-in font file\n' > "$W/font.stale"
   DF_SHA=$(sha256sum "$W/font.good" | cut -d' ' -f1)
   cp "$W/font.good" "$W/font.served"
+  # agy (issue 306): the program answers --version and usage (usage only when "signed in", i.e. when agy-signed-in exists),
+  # and Google's installer script as the download server hands it over: like the real one it takes --dir, puts the
+  # program there, and does nothing when the program is already there.
+  cat > "$W/agy.program" <<'AGY'
+#!/usr/bin/env bash
+case "${1:-}" in
+  --version) echo "agy 1.5.29" ;;
+  usage) [ -f "$FAKE_W/agy-signed-in" ] || { echo "Not signed in" >&2; exit 1; }
+         printf 'Gemini Models\tFive Hour Limit Remaining\t99%%\t2026-12-12T23:45:18Z\n' ;;
+esac
+exit 0
+AGY
+  cat > "$W/agy-installer" <<'AGYINST'
+#!/bin/bash
+echo "agy installer $*" >> "$FAKE_W/calls.log"
+dir=""; while [ $# -gt 0 ]; do case $1 in --dir) dir=$2; shift ;; esac; shift; done
+[ -f "$dir/agy" ] && { echo "agy is already installed"; exit 0; }
+mkdir -p "$dir"
+cp "$FAKE_W/agy.program" "$dir/agy"; chmod +x "$dir/agy"
+AGYINST
   make_shims
   export FAKE_W=$W
 }
@@ -235,6 +255,7 @@ case $url in
   *sh.rnnn)                            truncate -s 297646 "$out" ;;
   *libtv-linux-x64.zip)                cp "$FAKE_W/libtv.served" "$out" ;;
   *LXGWWenKai-Medium.ttf)              cp "$FAKE_W/font.served" "$out" ;;
+  *antigravity.google/cli/*)           cp "$FAKE_W/agy-installer" "$out" ;;
   *) echo x > "$out" ;;
 esac
 exit 0
@@ -304,7 +325,7 @@ in_world() {
       EASEL_MODEL_DIR="$W/home/.cache/easel-models" REMBG_HOME="$W/home/.rembg" \
       OPENCLAW_CONFIG="$W/home/.openclaw-easel/openclaw.json" REDBOOK_DIR="$W/opt/redbook" \
       REDBOOK_BIN="$W/local/redbook" EASEL_FONT_DIR="$W/fonts" \
-      LIBTV_BIN="$W/local/libtv" LIBTV_ZIP_SHA256="${T_ZIPSHA-$LTV_ZIP_SHA}" LIBTV_SHA256="${T_SHA-$LTV_SHA}" \
+      LIBTV_BIN="$W/local/libtv" AGY_BIN="$W/local/agy" LIBTV_ZIP_SHA256="${T_ZIPSHA-$LTV_ZIP_SHA}" LIBTV_SHA256="${T_SHA-$LTV_SHA}" \
       EASEL_DISPLAY_FONT_DIR="$W/dfonts" DISPLAY_FONT_SHA256="${T_FONTSHA-$DF_SHA}" \
       LIBTV_ZIP_FILE="${T_ZIPFILE:-}" LIBTV_GATEWAY_PATH="${T_GWPATH:-$W/local}" FAKE_LAST_MODIFIED="${FAKE_LAST_MODIFIED:-}" \
       "$@" )
@@ -709,6 +730,44 @@ world cx4
 run_setup --only codex
 expect "no Linux Node: refused, nothing installed"  bash -c '! grep -q "^npm" "$1/calls.log" && [ "$2" != 0 ]' _ "$W" "$RC"
 
+echo "== agy: Google's Antigravity command-line tool (issue 306), installed by Google's own installer; its Google sign-in stays the owner's step =="
+AGY_URL=https://antigravity.google/cli/install.sh
+expect "on the real machine the program's place is /usr/local/bin/agy" grep -qxF 'AGY_BIN=${AGY_BIN:-/usr/local/bin/agy}' "$HERE/checks.sh"
+world ag1
+KEEPA='^(shell-profiles|local-bin|openclaw-workspaces) '       # the installer is told where to put the program, so these never move
+FPA1=$(fp | grep -E "$KEEPA" | sha256sum)
+run_check agy
+expect "the check fails first on a machine without the program" bash -c 'grep -q "^FAIL agy" "$1" && [ "$2" != 0 ]' _ "$OUT" "$RC"
+run_setup --only agy
+expect "first run exits 0"                          test "$RC" = 0
+expect "Google's installer was fetched once, from its own address, and run once" bash -c '[ "$(grep -c "^curl " "$1/calls.log")" = 1 ] && grep -qxF "curl $2" "$1/calls.log" && [ "$(grep -c "^agy installer" "$1/calls.log")" = 1 ]' _ "$W" "$AGY_URL"
+expect "it was told to put the program in the gateway's program folder, not in ~/.local/bin" hasF "agy installer --dir $W/local" "$W/calls.log"
+expect "the program is in place and executable"     test -x "$W/local/agy"
+expect "the check says where it is and that the gateway's PATH finds it" bash -c 'grep -q "^PASS agy:.*$2/agy" "$1" && grep -q "^PASS agy:.*gateway" "$1"' _ "$OUT" "$W/local"
+expect "an unfinished sign-in is a NOTE for the owner, not a FAIL" bash -c 'grep -q "^NOTE agy:.*sign" "$1" && ! grep -q "^FAIL" "$1"' _ "$OUT"
+expect "no download is left in the temp folder"     bash -c '[ -z "$(ls -A "$1/tmp")" ]' _ "$W"
+expect "no shell profile, local-bin or OpenClaw workspace changed" test "$(fp | grep -E "$KEEPA" | sha256sum)" = "$FPA1"
+n1=$(ncalls)
+run_setup --only agy
+expect "second run says already done"               has "^already done: agy" "$OUT"
+expect "second run downloads and installs nothing"  test "$(ncalls)" = "$n1"
+
+world ag2
+mkdir -p "$W/local"; cp "$W/agy.program" "$W/local/agy"; chmod +x "$W/local/agy"; : > "$W/agy-signed-in"
+run_setup --only agy
+expect "a program already in place is kept: nothing is downloaded" bash -c '[ "$2" = 0 ] && ! grep -q "^curl" "$1/calls.log"' _ "$W" "$RC"
+expect "a signed-in agy is a PASS, with no NOTE"    bash -c 'grep -q "^PASS agy:.*signed in" "$1" && ! grep -q "^NOTE" "$1"' _ "$OUT"
+
+world ag3
+run_setup --only agy
+T_GWPATH=/nonexistent run_check agy
+expect "a program the gateway's PATH does not reach is a FAIL" has "^FAIL agy:.*gateway" "$OUT"
+
+world ag4
+cp "$W/font.stale" "$W/agy-installer"        # the address now serves something that puts no program anywhere
+run_setup --only agy
+expect "an installer that leaves no program is a FAIL and the script exits non-zero" bash -c 'grep -q "^FAIL agy" "$1" && [ "$2" != 0 ]' _ "$OUT" "$RC"
+
 echo "== no-keys: no Hugging Face login, token, cache or endpoint anywhere =="
 world nk1
 run_setup --only no-keys
@@ -735,22 +794,22 @@ expect "changed nothing"                            test "$(ncalls)" = 0
 run_setup --only nonsense
 expect "an unknown step is refused"                 test "$RC" = 2
 run_setup --list
-expect "--list prints the 13 steps"                 test "$(grep -c . "$OUT")" = 13
+expect "--list prints the 14 steps"                 test "$(grep -c . "$OUT")" = 14
 
 echo "== whole run, from a bare machine, then again =="
 world full1
 run_setup
 expect "first run exits 0"                          test "$RC" = 0
 expect "it ends ALL PASS"                           has "^ALL PASS" "$OUT"
-expect "every step did its work (none said already done)" bash -c '! grep -q "^already done: \(node\|system-packages\|display-font\|python-packages\|speech-models\|noise-model\|rembg-models\|search-deny\|redbook\|libtv\|remotion\|codex\)" "$1"' _ "$OUT"
+expect "every step did its work (none said already done)" bash -c '! grep -q "^already done: \(node\|system-packages\|display-font\|python-packages\|speech-models\|noise-model\|rembg-models\|search-deny\|redbook\|libtv\|remotion\|codex\|agy\)" "$1"' _ "$OUT"
 expect "Node came first: before the SDK installer, redbook and Codex" bash -c 'l=$(grep -n "" "$1/calls.log"); n=$(echo "$l" | grep "nvm install" | cut -d: -f1); for p in "bootstrap.sh" "redbook@" "openai/codex"; do x=$(echo "$l" | grep -m1 "$p" | cut -d: -f1); [ -n "$x" ] && [ "$n" -lt "$x" ] || exit 1; done' _ "$W"
 expect "the login note for the owner is shown"             has "^NOTE codex:.*login" "$OUT"
 FP1=$(fp | sha256sum)
-expect "the fingerprint names every place the script touches" bash -c 'f=$(cat); for s in dpkg pip openclaw-config models redbook-dir redbook-stub exclude remotion libtv-bin libtv-home display-font noto-fonts shell-profiles local-bin openclaw-workspaces; do echo "$f" | grep -q "^$s " || { echo "no $s"; exit 1; }; done' < <(fp)
+expect "the fingerprint names every place the script touches" bash -c 'f=$(cat); for s in dpkg pip openclaw-config models redbook-dir redbook-stub exclude remotion libtv-bin agy-bin libtv-home display-font noto-fonts shell-profiles local-bin openclaw-workspaces; do echo "$f" | grep -q "^$s " || { echo "no $s"; exit 1; }; done' < <(fp)
 n1=$(ncalls)
 run_setup
 expect "second run exits 0 and ends ALL PASS"       bash -c '[ "$1" = 0 ] && grep -q "^ALL PASS" "$2"' _ "$RC" "$OUT"
-expect "second run says already done for all 13 steps" test "$(grep -c '^already done:' "$OUT")" = 13
+expect "second run says already done for all 14 steps" test "$(grep -c '^already done:' "$OUT")" = 14
 expect "second run touched nothing"                 test "$(ncalls)" = "$n1"
 FP2=$(fp | sha256sum)
 expect "the fingerprint of everything the script touches is unchanged" test "$FP1" = "$FP2"
@@ -771,6 +830,7 @@ sees "the redbook stub"       'cp -p "$W/local/redbook" "$W/bak"; echo "# x" >> 
 sees "the exclude list"       'cp -p "$EXC" "$W/bak"; echo x >> "$EXC"'             'mv "$W/bak" "$EXC"'
 sees "the Remotion folder"    'mkdir "$W/root/'"$RM"'/node_modules/extra"'          'rmdir "$W/root/'"$RM"'/node_modules/extra"'
 sees "the libtv program"      'cp -p "$W/local/libtv" "$W/bak"; echo "# x" >> "$W/local/libtv"' 'mv "$W/bak" "$W/local/libtv"'
+sees "the agy program"        'cp -p "$W/local/agy" "$W/bak"; echo "# x" >> "$W/local/agy"' 'mv "$W/bak" "$W/local/agy"'
 sees "a file in ~/.libtv"     'mkdir -p "$W/home/.libtv"; touch "$W/home/.libtv/credentials.json"' 'rm -rf "$W/home/.libtv"'
 sees "the display font folder" 'touch "$W/dfonts/extra.ttf"' 'rm "$W/dfonts/extra.ttf"'
 sees "the Noto font folder"   'touch "$W/fonts/extra.ttc"' 'rm "$W/fonts/extra.ttc"'

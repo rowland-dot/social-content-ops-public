@@ -89,6 +89,9 @@ def run():
                        "tmall_page.py advice", "approve-text", "方法包的文字只留在"):
             if needle not in text:
                 failures.append(f"the page does not state the rule: {needle}")
+        # issue 306: one plain line (a quote line is refused on this page) says "Codex" in the picture steps means the engine IMG_PROVIDER picks
+        if not any("出图引擎（issue 306）" in l and "IMG_PROVIDER=google" in l and not l.lstrip().startswith(">") for l in text.splitlines()):
+            failures.append("the page has no plain engine line saying Codex in its picture steps means the engine IMG_PROVIDER picks (issue 306)")
         # the text-card layout check is not a Tmall check (rule dated 2026-10-28)
         if "card_audit" in text or "不用于天猫" not in text:
             failures.append("the page must say the card layout check is not used for Tmall, and must not list it as a check")

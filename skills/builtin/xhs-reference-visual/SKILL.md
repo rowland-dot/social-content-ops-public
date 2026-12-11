@@ -6,6 +6,8 @@ layer: produce
 
 # 小红书参考视觉（照片场景帖）
 
+> **出图引擎（issue 306）**：本页出图步骤里写的“Codex”，指项目设置 `IMG_PROVIDER` 选定的那个订阅出图引擎（`IMG_PROVIDER=codex` 或 `IMG_PROVIDER=google`）；两个引擎的命令、检查和限制一样，不用付费 key，一套图不混用两个引擎。
+
 ## 只在两种情况下启动
 
 1. 用户点名这个技能，或说“照片场景帖”“photo-scene post”“小红书参考视觉”。

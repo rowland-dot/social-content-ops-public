@@ -31,7 +31,10 @@ RNNN_URL=https://github.com/GregorR/rnnoise-models/raw/master/somnolent-hogwash-
 # under the pin (the sha256 pin, licence and release note are in checks.sh).
 DISPLAY_FONT_URL=https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKai-Medium.ttf
 
-STEPS="node system-packages display-font python-packages speech-models noise-model rembg-models search-deny redbook libtv remotion codex no-keys"
+# Where do_agy downloads Google's installer for the Antigravity command-line tool from (issue 306).
+AGY_INSTALL_URL=https://antigravity.google/cli/install.sh
+
+STEPS="node system-packages display-font python-packages speech-models noise-model rembg-models search-deny redbook libtv remotion codex agy no-keys"
 SUDO=${SETUP_SUDO-$([ "$(id -u)" = 0 ] || echo sudo)}
 as_root() { if [ -n "$SUDO" ]; then $SUDO env "PATH=$PATH" "$@"; else "$@"; fi; }
 
@@ -259,6 +262,19 @@ have_codex() { linux_codex_ok; }
 do_codex() {
   need_linux_node || return 1
   npm install -g @openai/codex
+}
+
+have_agy() { agy_prog_ok; }
+do_agy() {
+  local tmp rc
+  tmp=$(mktemp -d) || return 1
+  # Google's own installer: it checks its download's checksum itself and does nothing when the program is already there.
+  # --dir puts the program where the gateway's PATH finds it. Its sign-in is the owner's browser step, never done here.
+  curl -fsSL -o "$tmp/agy-installer" "$AGY_INSTALL_URL" || { echo "the download of Google's agy installer failed"; rm -rf "$tmp"; return 1; }
+  as_root bash "$tmp/agy-installer" --dir "$(dirname "$AGY_BIN")"
+  rc=$?
+  rm -rf "$tmp"
+  return $rc
 }
 
 # a check with nothing to install: it only looks

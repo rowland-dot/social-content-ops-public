@@ -392,7 +392,7 @@ def run_codex(args: argparse.Namespace, prompt: str) -> None:
         fail("Codex 订阅路线只产出 PNG，请去掉 --format 或用 --format png。")
     try:
         codex_image.require_count(args.n)
-        print(f"[codex] 经 Codex 订阅出图，共 {args.n} 张（每张约 1~3 分钟）...", file=sys.stderr)
+        print(codex_image.progress_line(args.n), file=sys.stderr)
         blobs = [codex_image.generate_png(
                      prompt, images=[args.image] if args.image else None,
                      ratio=codex_image.ratio_from_size(args.size))

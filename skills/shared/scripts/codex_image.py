@@ -47,6 +47,7 @@ TIMEOUT_SECONDS = 900
 # fit_to_size 为凑精确尺寸最多裁掉任一边的这个比例；再多说明 Codex 给的比例不对，不是差一点。
 MAX_CROP = 0.01
 TOOL_MISSING = "CODEX_IMAGE_TOOL_MISSING"
+GOOGLE_TOOL_MISSING = "GOOGLE_IMAGE_TOOL_MISSING"
 # 子进程里不留这些变量：有了它们 Codex 才可能走按次计费的付费模式。
 SCRUBBED_ENV = ("OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_API_BASE", "CODEX_API_KEY",
                 "IMG_API_KEY", "IMG_BASE_URL")
@@ -60,17 +61,35 @@ class PillowMissingError(CodexImageError):
     """要精确尺寸却没装 Pillow。调用方用自己的退出码报告安装提示。"""
 
 
+PROVIDERS = ("codex", "google")  # issue 306: the two subscription engines; IMG_PROVIDER picks one
+
+
+def provider() -> str | None:
+    """IMG_PROVIDER 的值：codex 或 google；没设或别的值是 None。"""
+    value = os.environ.get("IMG_PROVIDER", "").strip().lower()
+    return value if value in PROVIDERS else None
+
+
 def enabled() -> bool:
-    return os.environ.get("IMG_PROVIDER", "").strip().lower() == "codex"
+    """项目设置选了一个订阅出图路线（codex 或 google）。两条路线共用同一套出图前的检查。"""
+    return provider() is not None
 
 
-# 没有 Codex 设置时所有出图命令只说这一句就停下：不发请求、不存文件，也不指向任何别的出图服务。
+# 没有出图设置时所有出图命令只说这一句就停下：不发请求、不存文件，也不指向任何别的出图服务。
 CODEX_ONLY_MESSAGE = (
-    "本项目的图片只通过 Codex（ChatGPT 订阅）生成，项目设置里没有 IMG_PROVIDER=codex，所以这次没有出图。"
-    "请在项目设置（.env）里加上 IMG_PROVIDER=codex 后再试。"
-    " Image generation here runs only through the Codex subscription; "
-    "the project settings need IMG_PROVIDER=codex."
+    "本项目的图片只通过订阅生成（Codex，或 Google AI Pro 的 Nano Banana 3），"
+    "项目设置里没有 IMG_PROVIDER=codex 也没有 IMG_PROVIDER=google，所以这次没有出图。"
+    "请在项目设置（.env）里加上其中一个后再试。"
+    " Image generation here runs only through a subscription; "
+    "the project settings need IMG_PROVIDER=codex or IMG_PROVIDER=google."
 )
+
+
+def progress_line(n: int) -> str:
+    """出图开始前打到 stderr 的那一行；codex 路线的字一个都没变。"""
+    if provider() == "google":
+        return f"[google] 经 Google AI Pro 订阅（Nano Banana 3）出图，共 {n} 张（每张约 40 秒）..."
+    return f"[codex] 经 Codex 订阅出图，共 {n} 张（每张约 1~3 分钟）..."
 
 
 def find_codex() -> str:
@@ -411,19 +430,29 @@ def _roles(image_count: int, identity: bool = False, base: bool = False,
 def build_prompt(prompt: str, *, edit: bool, ratio: str | None, image_count: int = 1,
                  identity: bool = False, base: bool = False, style_only: bool = False,
                  states: int = 0, hands: int = 0, posts: list[dict] | None = None,
-                 start: bool = False) -> str:
+                 start: bool = False, engine: str = "codex") -> str:
     """image_count 是附上的全部图（含底图和身份参考）；identity 为真表示最后一张是身份参考，
-    base 为真表示第 2 张是底图；start 为真（同时 base 为真）表示它是起点图，不是已批准的卡。"""
+    base 为真表示第 2 张是底图；start 为真（同时 base 为真）表示它是起点图，不是已批准的卡。
+    engine="google"（issue 306）只换开头和结尾两句里画图工具的名字；中间的角色句和比例句和 Codex 的一模一样。"""
     alone = edit and identity and image_count == 1 and not style_only
     several = edit and (image_count > 1 or style_only)
     action = ("make one new image from the attached images" if several
               else "make one new image from the attached image" if alone
               else "edit the attached image" if edit else "generate exactly one image")
-    lines = [f"Use your built-in image_gen tool to {action}: {prompt.strip()}"]
+    google = engine == "google"
+    lines = [f"Use your built-in {'generate_image' if google else 'image_gen'} tool to {action}: {prompt.strip()}"]
     if several or alone:
         lines.append(_roles(image_count, identity, base, style_only, states, hands, posts, start))
     if ratio:
         lines.append(f"Aspect ratio: {ratio}.")
+    if google:
+        lines.append(
+            "Rules: use only the built-in generate_image tool, exactly once. Do not retry, do not call any "
+            "image API, do not use or ask for an API key, do not run shell commands, do not write scripts, "
+            "do not edit files. "
+            f"If the built-in generate_image tool is not available, reply exactly {GOOGLE_TOOL_MISSING} and stop. "
+            "When the image has been created, reply with only the absolute path of the image file.")
+        return "\n".join(lines)
     lines.append(
         "Rules: use only the built-in image_gen tool. Do not call the OpenAI API, do not use or "
         "ask for an API key, do not run image_gen.py or any CLI fallback, do not write scripts. "
@@ -448,6 +477,28 @@ def _parse_stream(stdout: str) -> tuple[str | None, str]:
         if isinstance(item, dict) and item.get("type") == "agent_message":
             last_message = str(item.get("text", ""))
     return thread_id, last_message
+
+
+def _generate_png_google(prompt: str, attached: list[str], ratio: str | None, timeout: int) -> bytes:
+    """Google 路线（issue 306）：agy 给的是 JPEG；原样换成同尺寸的 PNG，不重画、不裁。失败抛 CodexImageError。"""
+    import google_image  # 只有走 Google 路线才用到；留在函数里，Codex 路线的启动一点不变
+
+    for image in attached:
+        if not Path(image).is_file():
+            raise CodexImageError(f"输入图片不存在：{image}")
+    Image = _pillow()  # 出图前先查：agy 给的是 JPEG，出完图才发现没法转 PNG 就白花了额度
+    try:
+        raw = google_image.draw(prompt, attached, ratio=ratio, timeout=timeout)
+    except google_image.GoogleImageError as exc:
+        raise CodexImageError(str(exc)) from exc
+    with Image.open(io.BytesIO(raw)) as img:
+        if img.format == "PNG":
+            return raw
+        if img.mode not in ("RGB", "RGBA", "L", "LA"):
+            img = img.convert("RGB")
+        out = io.BytesIO()
+        img.save(out, format="PNG")
+        return out.getvalue()
 
 
 def generate_png(prompt: str, *, images: list[str] | None = None, ratio: str | None = None,
@@ -509,6 +560,12 @@ def generate_png(prompt: str, *, images: list[str] | None = None, ratio: str | N
     lead, rest = ([], imgs) if style_only else (imgs[:1], imgs[1:])
     attached = [*lead, *([base] if base else []), *(r["path"] for r in posts), *rest,
                 *states, *hands, *([identity] if identity else [])]
+    if provider() == "google":  # issue 306: same checks above, same pictures in the same order; only the drawing differs
+        return _generate_png_google(build_prompt(prompt, edit=bool(attached), ratio=ratio,
+                                                 image_count=len(attached), identity=bool(identity),
+                                                 base=bool(base), style_only=style_only, states=len(states),
+                                                 hands=len(hands), posts=posts, start=is_start,
+                                                 engine="google"), attached, ratio, timeout)
     exe = find_codex()
     cmd = [exe, "exec", "--json", "--skip-git-repo-check", "-s", "read-only", "--ephemeral"]
     for image in attached:
@@ -552,6 +609,9 @@ def generate_png(prompt: str, *, images: list[str] | None = None, ratio: str | N
 
 
 def check() -> tuple[bool, str]:
+    if provider() == "google":
+        import google_image
+        return google_image.check()
     try:
         return True, f"codex = {find_codex()}"
     except CodexImageError as exc:
