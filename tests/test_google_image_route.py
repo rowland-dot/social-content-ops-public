@@ -54,17 +54,28 @@ print(json.dumps({{"type": "item.completed", "item": {{"type": "agent_message", 
 # "response" holds the absolute path of the picture, stored under .../brain/<conversation_id>/ as a JPEG.
 # `agy usage` prints tab-separated lines: model group, limit name, percent remaining, reset time.
 FAKE_AGY = r'''#!{python}
-import json, os, shutil, sys
+import json, os, re, shutil, sys
 from pathlib import Path
 
 argv = sys.argv[1:]
+found = re.search(r"ImagePaths=(\[.*?\])", argv[argv.index("-p") + 1]) if "-p" in argv else None
+given = json.loads(found.group(1)) if found else []
+sizes = []
+if len(given) <= 3:
+    from PIL import Image
+    sizes = [list(Image.open(p).size) for p in given]  # the pictures as they are while agy runs
 with open(os.environ["FAKE_AGY_LOG"], "a", encoding="utf-8") as fh:
     fh.write(json.dumps({{
-        "argv": argv, "cwd": os.getcwd(),
+        "argv": argv, "cwd": os.getcwd(), "sizes": sizes,
         "keys_seen": {{k: v for k, v in os.environ.items()
                        if k.upper().startswith(("GEMINI", "GOOGLE", "OPENAI", "IMG_API"))}},
     }}) + "\n")
 mode = os.environ.get("FAKE_AGY_MODE", "ok")
+# issue 307: the real tool takes at most 3 pictures per drawing and refuses a call with more, before drawing
+if len(given) > 3:
+    print(json.dumps({{"status": "ERROR", "response": "generate_image_call image_paths accepts at most 3 images, got "
+                      + str(len(given))}}))
+    sys.exit(1)
 if argv[:1] == ["usage"]:
     if mode == "signed-out":
         print("Not signed in. Run agy and sign in with Google.", file=sys.stderr)
@@ -291,9 +302,9 @@ def test_text2img_under_google_saves_agys_picture_as_a_png_of_the_same_size(worl
 
 
 def test_img2img_under_google_gives_agy_the_pictures_in_the_order_codex_would_get_them(world):
-    product, style, state, identity = (make_png(world.tmp / f"{n}.png") for n in ("product", "style", "state", "model"))
+    product, style, state = (make_png(world.tmp / f"{n}.png") for n in ("product", "style", "state"))  # issue 307: three, the most Google takes
     args = ("img2img", "--prompt", "make it blue", "--image", str(product), "--image", str(style),
-            "--state-image", str(state), "--identity-image", str(identity))
+            "--state-image", str(state))
     codex = run(world, AI_IMAGE, *args, "--output", str(world.root / "outputs/咖啡新品/by-codex.png"),
                 provider="codex")
     assert codex.returncode == 0, codex.stdout + codex.stderr
@@ -303,7 +314,7 @@ def test_img2img_under_google_gives_agy_the_pictures_in_the_order_codex_would_ge
     assert r.returncode == 0, r.stdout + r.stderr
     [call] = world.draw_calls()
     given = image_paths_given_to_agy(call)
-    assert given == [str(product), str(style), str(state), str(identity)]
+    assert given == [str(product), str(style), str(state)]
     assert given == codex_order
     assert png_size(out) == (864, 1152)
 
@@ -554,3 +565,193 @@ def test_google_without_pillow_prints_the_install_hint_and_never_asks_agy_to_dra
     assert "Pillow" in r.stderr and "pip install" in r.stderr
     assert world.draw_calls() == []
     assert not out.exists()
+
+
+# ---- Issue 307: Google's drawing tool takes at most 3 pictures; style pictures are joined into one ----
+
+SHARED = REPO / "skills/shared/scripts"
+THREE_PICTURE_LIMIT_ERROR = "generate_image_call image_paths accepts at most 3 images"
+
+
+class Drawn:
+    """What google_image.draw() saw: the paths, the prompt, and each picture's size and presence at call time."""
+
+    def __init__(self):
+        self.calls: list[dict] = []
+        self.fail = False
+
+
+@pytest.fixture
+def google_draw(tmp_path, monkeypatch):
+    """codex_image.generate_png() under IMG_PROVIDER=google with the Google helper's draw() swapped for a recorder."""
+    monkeypatch.syspath_prepend(str(SHARED))
+    import codex_image
+    import google_image
+    from PIL import Image
+
+    monkeypatch.setenv("IMG_PROVIDER", "google")
+    monkeypatch.setenv("EASEL_AGY_WORKDIR", str(tmp_path / "agy-work"))
+    jpeg = make_jpeg(tmp_path / "drawn.jpg").read_bytes()
+    seen = Drawn()
+
+    def draw(prompt, images, *, ratio=None, timeout=900):
+        seen.calls.append({"prompt": prompt, "images": list(images),
+                           "sizes": [Image.open(p).size for p in images]})
+        if seen.fail:
+            raise google_image.GoogleImageError("agy exploded")
+        return jpeg
+
+    monkeypatch.setattr(google_image, "draw", draw)
+    seen.codex_image, seen.workdir = codex_image, tmp_path / "agy-work"
+    return seen
+
+
+def leftovers(seen) -> list[Path]:
+    return list(seen.workdir.iterdir()) if seen.workdir.exists() else []
+
+
+def pic(tmp: Path, name: str, width: int = 100, height: int = 200) -> str:
+    return str(make_png(tmp / f"{name}.png", width, height))
+
+
+def test_google_joins_two_style_pictures_into_one_so_the_tool_gets_three(google_draw, tmp_path):
+    """The trial's shape (issue 306): product, a study-set photo, a team style photo, the hand identity picture."""
+    product, style1, style2, identity = (pic(tmp_path, "product", 300, 400), pic(tmp_path, "style1", 100, 200),
+                                         pic(tmp_path, "style2", 200, 200), pic(tmp_path, "identity", 50, 50))
+    png = google_draw.codex_image.generate_png("redraw the cover", images=[product, style1, style2],
+                                               identity=identity, ratio="3:4")
+    assert png.startswith(PNG_SIGNATURE)
+    [call] = google_draw.calls
+    given = call["images"]
+    assert len(given) == 3
+    assert given[0] == product and given[2] == identity and given[1] not in (style1, style2)
+    width, height = call["sizes"][1]
+    assert height == 200  # one common height
+    assert 300 <= width <= 330  # 100 + 200 side by side, plus a thin gap
+    assert call["sizes"][0] == (300, 400) and call["sizes"][2] == (50, 50)  # the others go in as they are
+
+
+def test_google_joined_picture_is_gone_after_the_call_and_never_in_a_post_folder(google_draw, tmp_path):
+    post = tmp_path / "post"
+    (post / "photo-scene/assets").mkdir(parents=True)
+    (post / "photo-scene/research-sets").mkdir(parents=True)
+    team = pic(post / "photo-scene/assets", "ref-01", 100, 200)
+    research = pic(post / "photo-scene/research-sets", "r1", 100, 200)
+    product, identity = pic(tmp_path, "product"), pic(tmp_path, "identity")
+    posts = google_draw.codex_image.rank_post_images([(team, "the light"), (research, "the table")], None)
+    google_draw.codex_image.generate_png("p", images=[product], posts=posts, identity=identity)
+    joined = google_draw.calls[0]["images"][1]
+    assert post not in Path(joined).resolve().parents
+    assert not Path(joined).exists()
+    assert leftovers(google_draw) == []
+    for folder in post.rglob("*"):
+        assert folder.is_dir() or folder.name in ("ref-01.png", "r1.png"), f"a stray file in the post folder: {folder}"
+
+
+def test_google_joined_picture_is_gone_after_a_failed_call_too(google_draw, tmp_path):
+    product, style1, style2, identity = (pic(tmp_path, n) for n in ("product", "style1", "style2", "identity"))
+    google_draw.fail = True
+    with pytest.raises(google_draw.codex_image.CodexImageError, match="agy exploded"):
+        google_draw.codex_image.generate_png("p", images=[product, style1, style2], identity=identity)
+    assert not Path(google_draw.calls[0]["images"][1]).exists()
+    assert leftovers(google_draw) == []
+
+
+def test_google_prompt_has_one_line_for_the_joined_picture_naming_each_piece_left_to_right(google_draw, tmp_path):
+    post = tmp_path / "post"
+    (post / "photo-scene/assets").mkdir(parents=True)
+    (post / "photo-scene/research-sets").mkdir(parents=True)
+    team = pic(post / "photo-scene/assets", "ref-01")
+    research = pic(post / "photo-scene/research-sets", "r1")
+    Path(team + ".team-words.txt").write_text("warm, like a 7am kitchen", encoding="utf-8")
+    product, identity = pic(tmp_path, "product"), pic(tmp_path, "identity")
+    posts = google_draw.codex_image.rank_post_images(
+        [(research, "take the tidy table"), (team, "take the warm light")], None)
+    google_draw.codex_image.generate_png("p", images=[product], posts=posts, identity=identity)
+    prompt = google_draw.calls[0]["prompt"]
+    assert "Image 1 is the product: keep its shape, colours and printed label exactly." in prompt
+    assert "Image 2 is one picture holding 2 style pictures side by side, left to right." in prompt
+    assert "Image 3 is the identity reference" in prompt
+    assert "Image 4" not in prompt and "Image 3 is team reference" not in prompt
+    assert "team reference 1 of 1" in prompt and "a supporting research reference" in prompt
+    assert prompt.index("take the warm light") < prompt.index("take the tidy table")  # team first, left to right
+    assert "The team's words about it: warm, like a 7am kitchen" in prompt
+    assert "Each one is only a look to borrow" in prompt
+
+
+def test_google_prompt_for_joined_extra_style_pictures_keeps_their_main_and_supporting_wording(google_draw, tmp_path):
+    product, style1, style2, identity = (pic(tmp_path, n) for n in ("product", "style1", "style2", "identity"))
+    google_draw.codex_image.generate_png("p", images=[product, style1, style2], identity=identity)
+    prompt = google_draw.calls[0]["prompt"]
+    assert "Image 2 is one picture holding 2 style pictures side by side, left to right." in prompt
+    assert prompt.index("the main style reference") < prompt.index("the supporting style reference")
+    assert "Image 3 is the identity reference" in prompt and "Image 4" not in prompt
+    assert "Image 2 is the main style reference" not in prompt
+
+
+def test_google_with_three_or_fewer_pictures_sends_the_same_pictures_and_prompt_as_before(google_draw, tmp_path):
+    product, style1, style2 = (pic(tmp_path, n) for n in ("product", "style1", "style2"))
+    google_draw.codex_image.generate_png("make it blue", images=[product, style1, style2], ratio="1:1")
+    [call] = google_draw.calls
+    assert call["images"] == [product, style1, style2]
+    assert call["prompt"].startswith(
+        "Use your built-in generate_image tool to make one new image from the attached images: make it blue\n"
+        "Attached images, in the order given: "
+        "Image 1 is the product: keep its shape, colours and printed label exactly. "
+        f"Image 2 is the main style reference: {LOOK} "
+        f"Image 3 is the supporting style reference: {LOOK}\n"
+        "Aspect ratio: 1:1.\nRules: use only the built-in generate_image tool, exactly once.")
+    assert leftovers(google_draw) == []
+
+
+def test_google_stops_before_the_tool_when_joining_still_leaves_four(google_draw, tmp_path):
+    product, style, base, hand = (pic(tmp_path, n) for n in ("product", "style", "base", "hand"))
+    research = pic(tmp_path, "research")
+    posts = google_draw.codex_image.rank_post_images([(research, "the table")], None)
+    with pytest.raises(google_draw.codex_image.CodexImageError) as stopped:
+        google_draw.codex_image.generate_png("p", images=[product, style], base=base, posts=posts, hands=[hand])
+    message = str(stopped.value)
+    assert "最多 3 张" in message and "at most 3 pictures" in message
+    for kept in (product, base, hand):
+        assert kept in message, f"the message does not name {kept}: {message}"
+    assert style not in message and research not in message  # those would have been joined
+    assert google_draw.calls == [] and leftovers(google_draw) == []
+
+
+def test_google_stops_before_the_tool_when_four_separate_pictures_have_nothing_to_join(google_draw, tmp_path):
+    product, base, hand, identity = (pic(tmp_path, n) for n in ("product", "base", "hand", "identity"))
+    with pytest.raises(google_draw.codex_image.CodexImageError) as stopped:
+        google_draw.codex_image.generate_png("p", images=[product], base=base, hands=[hand], identity=identity)
+    message = str(stopped.value)
+    assert "最多 3 张" in message and "at most 3 pictures" in message
+    for kept in (product, base, hand, identity):
+        assert kept in message, f"the message does not name {kept}: {message}"
+    assert google_draw.calls == [] and leftovers(google_draw) == []
+
+
+def test_codex_route_still_attaches_every_picture_unjoined(world, monkeypatch):
+    """IMG_PROVIDER=codex: four pictures go to Codex as four -i arguments, no joined picture."""
+    pics = [make_png(world.tmp / f"{n}.png") for n in ("product", "style1", "style2", "model")]
+    r = run(world, AI_IMAGE, "img2img", "--prompt", "x", "--image", str(pics[0]), "--image", str(pics[1]),
+            "--image", str(pics[2]), "--identity-image", str(pics[3]),
+            "--output", str(world.root / "outputs/咖啡新品/c.png"), provider="codex")
+    assert r.returncode == 0, r.stdout + r.stderr
+    [call] = world.codex_calls()
+    assert [a for a in call["argv"] if a.endswith(".png")] == [str(p) for p in pics]
+
+
+def test_trial_shape_through_the_command_line_draws_with_three_pictures(world):
+    """End to end under Google with the fake agy that, like the real one, refuses more than three pictures."""
+    product = make_png(world.tmp / "product.png", 300, 400)
+    style1, style2 = make_png(world.tmp / "style1.png", 100, 200), make_png(world.tmp / "style2.png", 200, 200)
+    identity = make_png(world.tmp / "model.png", 50, 50)
+    out = world.root / "outputs/咖啡新品/by-google.png"
+    r = run(world, AI_IMAGE, "img2img", "--prompt", "redraw the cover", "--image", str(product),
+            "--image", str(style1), "--image", str(style2), "--identity-image", str(identity), "--output", str(out))
+    assert THREE_PICTURE_LIMIT_ERROR not in r.stdout + r.stderr, r.stdout + r.stderr
+    assert r.returncode == 0, r.stdout + r.stderr
+    [call] = world.draw_calls()
+    given = image_paths_given_to_agy(call)
+    assert len(given) == 3 and given[0] == str(product) and given[2] == str(identity)
+    assert call["sizes"][1][1] == 200 and 300 <= call["sizes"][1][0] <= 330
+    assert list((world.tmp / "agy-image-work").iterdir()) == []

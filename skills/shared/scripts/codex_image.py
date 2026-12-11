@@ -28,6 +28,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 MAX_PER_RUN = 4
@@ -43,6 +44,12 @@ MAX_IMAGES = MAX_IMAGES_WITH_IDENTITY + MAX_BASE_IMAGES
 # 状态参考（issue 109：这个品牌自己商品的粉末、打开的包装、冲好的饮品的真实图）是单独的名额，不占上面的数。
 MAX_STATE_IMAGES = 2
 MAX_HAND_IMAGES = 2  # issue 201: the team's hand reference photos, at most 2 per call
+# issue 307: Google 的出图工具一次最多收 3 张图（它自己的报错："image_paths accepts at most 3 images"），
+# 多了就把风格参考图并排拼成一张；拼完还多就在启动它之前停下。
+MAX_GOOGLE_IMAGES = 3
+JOIN_GAP = 12  # 拼图时每两块之间的纯白空隙（像素）
+KIND_NAMES = {"product": "商品图", "base": "底图", "start": "起点图", "state": "状态参考图",
+              "hand": "手参考图", "identity": "身份参考图"}
 TIMEOUT_SECONDS = 900
 # fit_to_size 为凑精确尺寸最多裁掉任一边的这个比例；再多说明 Codex 给的比例不对，不是差一点。
 MAX_CROP = 0.01
@@ -358,20 +365,38 @@ def rank_post_images(refs: list[tuple[str, str]], lead: str | None) -> list[dict
     return ranked
 
 
-def _post_role(n: int, ref: dict) -> str:
+def _post_detail(ref: dict) -> str:
     rank = ("top priority among the references, ahead of the research images; the team sent it for this post"
             if ref["kind"] == "team" else
             "after the team's images" if ref["label"].startswith("the main") else "last, as support")
-    text = f"Image {n} is {ref['label']}. Rank: {rank}. What to take and not take: {ref['line']}"
+    text = f"{ref['label']}. Rank: {rank}. What to take and not take: {ref['line']}"
     if ref["team_words"]:
         text += f" The team's words about it: {ref['team_words']}"
     return text
 
 
+def _post_role(n: int, ref: dict) -> str:
+    return f"Image {n} is {_post_detail(ref)}"
+
+
+def _joined_role(n: int, posts: list[dict], extras: int, look: str) -> str:
+    """issue 307（只有 Google 路线）：几张风格参考图拼成一张时的那一句，逐块写明，每块的指导和原来各自的一句一样。"""
+    pieces = [_post_detail(ref) for ref in posts]
+    if posts:
+        pieces += ["a style reference, ranked after the post's own images"] * extras
+    else:  # no post pictures: the helper allows exactly two style pictures here, or nothing is joined
+        pieces +=["the main style reference", "the supporting style reference"]
+    parts = " ".join(f"Part {i} is {p}{'' if p[-1] in '.!?。' else '.'}" for i, p in enumerate(pieces, 1))
+    return (f"Image {n} is one picture holding {len(pieces)} style pictures side by side, left to right. "
+            f"{parts} Each one is only a look to borrow; for each, {look}")
+
+
 def _roles(image_count: int, identity: bool = False, base: bool = False,
            style_only: bool = False, states: int = 0, hands: int = 0,
-           posts: list[dict] | None = None, start: bool = False) -> str:
-    """多于一张图（或只有身份参考一张）时逐张说明角色：第 1 张是商品（必须原样保留），
+           posts: list[dict] | None = None, start: bool = False, joined: int = 0) -> str:
+    """joined（issue 307，只有 Google 路线）不为 0 时，帖子的图和别的风格参考一共 joined 张拼成了一张，
+    image_count 里只算这一张，它占第一张风格参考的位置，下面的编号接着它往后。
+    多于一张图（或只有身份参考一张）时逐张说明角色：第 1 张是商品（必须原样保留），
     base 为真时第 2 张是底图（已批准的卡：它的画面原样保留，只改提示词点名的地方，不当风格参考），
     其后的只借风格，identity 为真时最后一张是品牌自己的模特（保持是同一个人，姿势、角度、服装按提示词重画）；
     身份参考是唯一一张图时没有商品，提示词写明不画商品和包装。编号按实际附上的顺序。"""
@@ -385,8 +410,8 @@ def _roles(image_count: int, identity: bool = False, base: bool = False,
             "this person appears only where the prompt places them, and nowhere else in the picture.",
             "No product or pack is drawn unless the prompt describes one."])
     posts = posts or []  # issue 225：这篇帖子收集的图，已排好序，紧跟在商品图和底图后面
-    styles = (image_count - (0 if style_only else 1) - (1 if identity else 0) - (1 if base else 0)
-              - states - hands - len(posts))
+    styles = 0 if joined else (image_count - (0 if style_only else 1) - (1 if identity else 0)
+                               - (1 if base else 0) - states - hands - len(posts))
     lines = ["Attached images, in the order given:"]
     if not style_only:  # style_only（issue 108）：没有商品图，卡里不画商品和包装
         lines.append("Image 1 is the product: keep its shape, colours and printed label exactly.")
@@ -398,8 +423,12 @@ def _roles(image_count: int, identity: bool = False, base: bool = False,
         lines.append("Image 2 is the base image: keep this image's drawing as it is (hand, background, "
                      "props, composition, colour) and change only what the prompt names.")
     first_post = (1 if style_only else 2) + (1 if base else 0)
-    lines.extend(_post_role(first_post + i, ref) for i, ref in enumerate(posts))
-    first_style = first_post + len(posts)
+    if joined:
+        lines.append(_joined_role(first_post, posts, joined - len(posts), look))
+        first_style = first_post + 1
+    else:
+        lines.extend(_post_role(first_post + i, ref) for i, ref in enumerate(posts))
+        first_style = first_post + len(posts)
     if posts:  # 带着帖子自己的图时，别的风格参考排在它们后面，不再分主次
         lines.extend(f"Image {first_style + n} is a style reference, ranked after the post's own "
                      f"images: {look}" for n in range(styles))
@@ -430,10 +459,11 @@ def _roles(image_count: int, identity: bool = False, base: bool = False,
 def build_prompt(prompt: str, *, edit: bool, ratio: str | None, image_count: int = 1,
                  identity: bool = False, base: bool = False, style_only: bool = False,
                  states: int = 0, hands: int = 0, posts: list[dict] | None = None,
-                 start: bool = False, engine: str = "codex") -> str:
+                 start: bool = False, engine: str = "codex", joined: int = 0) -> str:
     """image_count 是附上的全部图（含底图和身份参考）；identity 为真表示最后一张是身份参考，
     base 为真表示第 2 张是底图；start 为真（同时 base 为真）表示它是起点图，不是已批准的卡。
-    engine="google"（issue 306）只换开头和结尾两句里画图工具的名字；中间的角色句和比例句和 Codex 的一模一样。"""
+    engine="google"（issue 306）只换开头和结尾两句里画图工具的名字；中间的角色句和比例句和 Codex 的一模一样，
+    只有 joined（issue 307，几张风格参考图拼成了一张）不为 0 时，那几张风格参考图换成一句。"""
     alone = edit and identity and image_count == 1 and not style_only
     several = edit and (image_count > 1 or style_only)
     action = ("make one new image from the attached images" if several
@@ -442,7 +472,7 @@ def build_prompt(prompt: str, *, edit: bool, ratio: str | None, image_count: int
     google = engine == "google"
     lines = [f"Use your built-in {'generate_image' if google else 'image_gen'} tool to {action}: {prompt.strip()}"]
     if several or alone:
-        lines.append(_roles(image_count, identity, base, style_only, states, hands, posts, start))
+        lines.append(_roles(image_count, identity, base, style_only, states, hands, posts, start, joined))
     if ratio:
         lines.append(f"Aspect ratio: {ratio}.")
     if google:
@@ -479,18 +509,69 @@ def _parse_stream(stdout: str) -> tuple[str | None, str]:
     return thread_id, last_message
 
 
-def _generate_png_google(prompt: str, attached: list[str], ratio: str | None, timeout: int) -> bytes:
-    """Google 路线（issue 306）：agy 给的是 JPEG；原样换成同尺寸的 PNG，不重画、不裁。失败抛 CodexImageError。"""
+def join_side_by_side(paths: list[str], output: Path) -> None:
+    """issue 307：把几张图并排拼成一张 PNG：缩放到同一个高度（取最矮的那张，不放大），一张都不裁，
+    中间留 JOIN_GAP 像素的纯白空隙。手机照片按 EXIF 方向转正；透明的地方垫白。"""
+    Image = _pillow()
+    from PIL import ImageOps
+    pieces = []
+    for path in paths:
+        with Image.open(path) as img:
+            pieces.append(ImageOps.exif_transpose(img).convert("RGBA"))
+    height = min(p.height for p in pieces)
+    pieces = [p.resize((max(1, round(p.width * height / p.height)), height), Image.Resampling.LANCZOS)
+              for p in pieces]
+    canvas = Image.new("RGB", (sum(p.width for p in pieces) + JOIN_GAP * (len(pieces) - 1), height), "white")
+    left = 0
+    for p in pieces:
+        canvas.paste(p, (left, 0), p)
+        left += p.width + JOIN_GAP
+    canvas.save(output, format="PNG")
+
+
+def _google_limit_error(attached: list[str], kinds: list[str], after: int) -> CodexImageError:
+    kept = "；".join(f"{KIND_NAMES[k]} {p}" for p, k in zip(attached, kinds) if k != "style")
+    return CodexImageError(
+        f"Google 路线（Nano Banana 3）一次出图最多 {MAX_GOOGLE_IMAGES} 张图。这次即使把风格参考图拼成一张，"
+        f"也要 {after} 张，所以没有开始出图，也没有用额度。必须单独给的图：{kept}。请让这张卡少带几张。"
+        f" The Google route takes at most {MAX_GOOGLE_IMAGES} pictures per drawing; even with the style "
+        f"pictures joined into one this drawing needs {after}. Nothing was drawn and no allowance was used. "
+        f"Pictures that must stay separate: {kept}.")
+
+
+def _generate_png_google(prompt: str, attached: list[str], kinds: list[str], ratio: str | None,
+                         timeout: int, **prompt_args) -> bytes:
+    """Google 路线（issue 306）：agy 给的是 JPEG；原样换成同尺寸的 PNG，不重画、不裁。失败抛 CodexImageError。
+    issue 307：它的出图工具最多收 3 张图。多于 3 张时，风格参考图（kinds 里的 "style"）并排拼成一张，
+    占第一张风格参考的位置；拼完还多于 3 张就在启动它之前停下。拼出的图放在 agy 自己的工作文件夹里，出完图删掉。"""
     import google_image  # 只有走 Google 路线才用到；留在函数里，Codex 路线的启动一点不变
 
     for image in attached:
         if not Path(image).is_file():
             raise CodexImageError(f"输入图片不存在：{image}")
     Image = _pillow()  # 出图前先查：agy 给的是 JPEG，出完图才发现没法转 PNG 就白花了额度
+    style = [i for i, kind in enumerate(kinds) if kind == "style"]
+    after = len(attached) - len(style) + bool(style)
+    if after > MAX_GOOGLE_IMAGES:
+        raise _google_limit_error(attached, kinds, after)
+    scratch, joined = None, 0
     try:
-        raw = google_image.draw(prompt, attached, ratio=ratio, timeout=timeout)
+        if len(attached) > MAX_GOOGLE_IMAGES:  # 到这里 after 不多于 3，所以一定有至少两张风格参考图可拼
+            scratch = Path(tempfile.mkdtemp(prefix="joined-", dir=google_image.workdir()))
+            try:
+                join_side_by_side([attached[i] for i in style], scratch / "style-pictures.png")
+            except OSError as exc:
+                raise CodexImageError(f"风格参考图拼不起来：{exc}") from exc
+            attached = [*attached[:style[0]], str(scratch / "style-pictures.png"), *attached[style[-1] + 1:]]
+            joined = len(style)
+        raw = google_image.draw(build_prompt(prompt, edit=bool(attached), ratio=ratio, image_count=len(attached),
+                                             engine="google", joined=joined, **prompt_args),
+                                attached, ratio=ratio, timeout=timeout)
     except google_image.GoogleImageError as exc:
         raise CodexImageError(str(exc)) from exc
+    finally:
+        if scratch:
+            shutil.rmtree(scratch, ignore_errors=True)
     with Image.open(io.BytesIO(raw)) as img:
         if img.format == "PNG":
             return raw
@@ -561,11 +642,12 @@ def generate_png(prompt: str, *, images: list[str] | None = None, ratio: str | N
     attached = [*lead, *([base] if base else []), *(r["path"] for r in posts), *rest,
                 *states, *hands, *([identity] if identity else [])]
     if provider() == "google":  # issue 306: same checks above, same pictures in the same order; only the drawing differs
-        return _generate_png_google(build_prompt(prompt, edit=bool(attached), ratio=ratio,
-                                                 image_count=len(attached), identity=bool(identity),
-                                                 base=bool(base), style_only=style_only, states=len(states),
-                                                 hands=len(hands), posts=posts, start=is_start,
-                                                 engine="google"), attached, ratio, timeout)
+        kinds = [*["product"] * len(lead), *(["start" if is_start else "base"] if base else []),
+                 *["style"] * (len(posts) + len(rest)), *["state"] * len(states), *["hand"] * len(hands),
+                 *(["identity"] if identity else [])]
+        return _generate_png_google(prompt, attached, kinds, ratio, timeout, identity=bool(identity),
+                                    base=bool(base), style_only=style_only, states=len(states),
+                                    hands=len(hands), posts=posts, start=is_start)
     exe = find_codex()
     cmd = [exe, "exec", "--json", "--skip-git-repo-check", "-s", "read-only", "--ephemeral"]
     for image in attached:
