@@ -1,0 +1,4 @@
+{
+ "ai-image-gen": {"held": false, "until": "Easel issue 95 (image skills fall back to paid generators when the Codex setting is missing) has landed on main", "released": "2026-11-11: issue 95 confirmed on main; the owner was told"},
+ "skill-quality-gate": {"held": false, "until": "Easel issue 94 (quality check reads wording printed on a pack) has landed on main", "released": "2026-11-11: issue 94 confirmed on main; the owner was told"}
+}

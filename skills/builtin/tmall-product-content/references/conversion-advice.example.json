@@ -1,0 +1,2133 @@
+{
+ "product": "demo-powder",
+ "page_read": {
+  "source": "live",
+  "label": "2026-11-02 抓取"
+ },
+ "diagnosis": {
+  "sentence": "页面先讲成分，买家看不到凭什么信，所以不下单。",
+  "top_dropoffs": [
+   "首屏没有一句话讲清是什么",
+   "信任证明排在第4屏",
+   "没有每天多少钱的算法"
+  ]
+ },
+ "attribution": {
+  "main_cause": "页面说服力",
+  "secondary": [
+   "价格"
+  ],
+  "unknowns": [
+   "流量质量"
+  ]
+ },
+ "strategy_card": {
+  "type": "semi-standard",
+  "surface_need": "补充蛋白",
+  "real_need": "让皮肤状态看起来更好",
+  "if_not_buy": "继续用旧习惯",
+  "main_resistance": "不信功效",
+  "opening_strategy": "先给证明再讲卖点"
+ },
+ "chain": [
+  {
+   "stage": "first_screen",
+   "grade": "good",
+   "confidence": "medium",
+   "core_problem": "一句话问题"
+  },
+  {
+   "stage": "need",
+   "grade": "good",
+   "confidence": "medium",
+   "core_problem": "一句话问题"
+  },
+  {
+   "stage": "selling_point",
+   "grade": "good",
+   "confidence": "medium",
+   "core_problem": "一句话问题"
+  },
+  {
+   "stage": "trust",
+   "grade": "good",
+   "confidence": "medium",
+   "core_problem": "一句话问题"
+  },
+  {
+   "stage": "close",
+   "grade": "good",
+   "confidence": "medium",
+   "core_problem": "一句话问题"
+  }
+ ],
+ "current_screens": [
+  {
+   "id": "S1",
+   "summary": "规格",
+   "verdict": "keep"
+  },
+  {
+   "id": "S2",
+   "summary": "功效描述",
+   "verdict": "redo"
+  },
+  {
+   "id": "S3",
+   "summary": "品牌故事",
+   "verdict": "delete"
+  },
+  {
+   "id": "S4",
+   "summary": "检测",
+   "verdict": "redo"
+  },
+  {
+   "id": "S5",
+   "summary": "成分表",
+   "verdict": "move_up"
+  }
+ ],
+ "data_line": "没有后台数据：诊断只依据页面结构和可见素材。",
+ "cards": [
+  {
+   "id": "K1",
+   "question": "what_is_it",
+   "point": "每天一勺，约10克",
+   "grade": "green",
+   "source": "官网",
+   "fact_ids": [
+    "F1"
+   ],
+   "quadrant": "common",
+   "benefit_id": "B1",
+   "placement": "M1",
+   "proof_needed": "官网页面截图",
+   "headline": true,
+   "source_rank": "brand",
+   "source_quote": [
+    {
+     "ref": "KB-WEB",
+     "text": "One scoop a day gives you 10 grams of collagen peptides."
+    }
+   ]
+  },
+  {
+   "id": "K2",
+   "question": "is_it_true",
+   "point": "第三方检测，有报告编号",
+   "grade": "green",
+   "source": "官网",
+   "fact_ids": [
+    "F5"
+   ],
+   "quadrant": "common",
+   "benefit_id": "B2",
+   "placement": "M2",
+   "proof_needed": "官网页面截图",
+   "headline": true,
+   "source_rank": "brand",
+   "source_quote": [
+    {
+     "ref": "KB-LAB",
+     "text": "Every batch is tested by an independent laboratory, report T-001."
+    }
+   ]
+  },
+  {
+   "id": "K3",
+   "question": "why_you",
+   "point": "原料来自澳洲",
+   "grade": "green",
+   "source": "官网",
+   "fact_ids": [
+    "F4"
+   ],
+   "quadrant": "common",
+   "benefit_id": "B3",
+   "placement": "M3",
+   "proof_needed": "官网页面截图",
+   "headline": true,
+   "source_rank": "brand",
+   "source_quote": [
+    {
+     "ref": "KB-WEB",
+     "text": "Sourced from pasture-fed Australian herds."
+    }
+   ]
+  },
+  {
+   "id": "K4",
+   "question": "whats_it_to_me",
+   "point": "早晨冲一杯",
+   "grade": "yellow",
+   "source": "官网",
+   "fact_ids": [],
+   "quadrant": "blank",
+   "benefit_id": "B4",
+   "placement": "M4",
+   "proof_needed": "官网页面截图",
+   "headline": false,
+   "source_rank": "brand",
+   "source_quote": [
+    {
+     "ref": "KB-WEB",
+     "text": "Stir one scoop into your morning coffee or tea."
+    }
+   ]
+  },
+  {
+   "id": "K5",
+   "question": "what_after",
+   "point": "每天约6.63元",
+   "grade": "green",
+   "source": "官网",
+   "fact_ids": [
+    "F3",
+    "F1",
+    "F2"
+   ],
+   "quadrant": "blank",
+   "benefit_id": "B5",
+   "placement": "M5",
+   "proof_needed": "官网页面截图",
+   "headline": false,
+   "source_rank": "brand",
+   "source_quote": [
+    {
+     "ref": "KB-WEB",
+     "text": "A 300 g tub lasts about thirty days."
+    }
+   ]
+  },
+  {
+   "id": "K6",
+   "question": "is_it_true",
+   "point": "含I型和III型",
+   "grade": "green",
+   "source": "官网",
+   "fact_ids": [
+    "F6"
+   ],
+   "quadrant": "common",
+   "benefit_id": "B6",
+   "placement": "D1",
+   "proof_needed": "官网页面截图",
+   "headline": false,
+   "source_rank": "brand",
+   "source_quote": [
+    {
+     "ref": "KB-WEB",
+     "text": "Contains both type I and type III collagen."
+    }
+   ]
+  },
+  {
+   "id": "K7",
+   "question": "what_is_it",
+   "point": "300克一罐，约吃30天",
+   "grade": "green",
+   "source": "官网",
+   "fact_ids": [
+    "F2",
+    "F1"
+   ],
+   "quadrant": "common",
+   "benefit_id": "B7",
+   "placement": "D2",
+   "proof_needed": "官网页面截图",
+   "headline": false,
+   "source_rank": "brand",
+   "source_quote": [
+    {
+     "ref": "KB-WEB",
+     "text": "Each 300 g tub is about thirty daily servings."
+    }
+   ]
+  },
+  {
+   "id": "K8",
+   "question": "whats_it_to_me",
+   "point": "办公室也能冲",
+   "grade": "yellow",
+   "source": "官网",
+   "fact_ids": [],
+   "quadrant": "blank",
+   "benefit_id": "B8",
+   "placement": "D3",
+   "proof_needed": "官网页面截图",
+   "headline": false,
+   "source_rank": "brand",
+   "source_quote": [
+    {
+     "ref": "profile/preferences.md",
+     "text": "Buyers often mix a scoop at their office desks."
+    }
+   ]
+  },
+  {
+   "id": "K9",
+   "question": "is_it_true",
+   "point": "最有效",
+   "grade": "red",
+   "source": "官网",
+   "fact_ids": [],
+   "quadrant": "weakness",
+   "benefit_id": "B9",
+   "placement": "unplaced",
+   "proof_needed": "官网页面截图",
+   "headline": false,
+   "source_rank": "brand",
+   "source_quote": [
+    {
+     "ref": "KB-WEB",
+     "text": "Trusted by thousands of customers every day."
+    }
+   ]
+  },
+  {
+   "id": "K10",
+   "question": "is_it_true",
+   "point": "检测报告编号可查",
+   "grade": "green",
+   "source": "官网",
+   "fact_ids": [
+    "F5"
+   ],
+   "quadrant": "common",
+   "benefit_id": "B2",
+   "placement": "D4",
+   "proof_needed": "官网页面截图",
+   "headline": false,
+   "source_rank": "brand",
+   "source_quote": [
+    {
+     "ref": "KB-WEB",
+     "text": "Third-party test report T-001 is available on request."
+    }
+   ]
+  },
+  {
+   "id": "K11",
+   "question": "what_is_it",
+   "point": "配料只有胶原蛋白肽",
+   "grade": "green",
+   "source": "官网",
+   "fact_ids": [
+    "F7"
+   ],
+   "quadrant": "common",
+   "benefit_id": "B11",
+   "placement": "D5",
+   "proof_needed": "官网页面截图",
+   "headline": false,
+   "source_rank": "brand",
+   "source_quote": [
+    {
+     "ref": "KB-WEB",
+     "text": "Ingredients: collagen peptides. Nothing else."
+    }
+   ]
+  }
+ ],
+ "comparison": {
+  "note_id": "KB-NOTE",
+  "listings": [
+   {
+    "brand": "BrandA",
+    "item_id": "111",
+    "captured": "2026-11-02",
+    "screens": {
+     "main": {
+      "set_apart": [],
+      "content": 5
+     },
+     "detail": {
+      "set_apart": [
+       1
+      ],
+      "content": 10
+     }
+    }
+   },
+   {
+    "brand": "BrandB",
+    "item_id": "222",
+    "captured": "2026-11-02",
+    "screens": {
+     "main": {
+      "set_apart": [],
+      "content": 5
+     },
+     "detail": {
+      "set_apart": [
+       1
+      ],
+      "content": 10
+     }
+    }
+   }
+  ],
+  "coverage": {
+   "listings": 2,
+   "images": 2,
+   "reviews_and_questions": 1
+  },
+  "rows": [
+   {
+    "point": "每份剂量",
+    "ours": {
+     "text": "每日一勺约10克",
+     "fact_ids": [
+      "F1"
+     ]
+    },
+    "cells": [
+     {
+      "item_id": "111",
+      "text": "每份约5克",
+      "evidence": [
+       {
+        "brand": "BrandA",
+        "item_id": "111",
+        "ref": "KB-IMG-A1"
+       }
+      ]
+     },
+     {
+      "item_id": "222",
+      "text": "每份约8克",
+      "evidence": [
+       {
+        "brand": "BrandB",
+        "item_id": "222",
+        "ref": "222_main_00.jpg"
+       }
+      ]
+     }
+    ],
+    "verdict": "win",
+    "answered_by": "M1"
+   },
+   {
+    "point": "第三方检测",
+    "ours": {
+     "text": "第三方检测报告编号T-001",
+     "fact_ids": [
+      "F5"
+     ]
+    },
+    "cells": [
+     {
+      "item_id": "111",
+      "text": "详情页有检测报告图",
+      "evidence": [
+       {
+        "brand": "BrandA",
+        "item_id": "111",
+        "ref": "111_detail_03.jpg"
+       }
+      ]
+     },
+     {
+      "item_id": "222",
+      "not_recorded": true
+     }
+    ],
+    "verdict": "level",
+    "answered_by": "M2",
+    "wording": true
+   },
+   {
+    "point": "每天多少钱",
+    "ours": {
+     "text": "每天约6.63元",
+     "fact_ids": [
+      "F3"
+     ],
+     "worked": {
+      "kind": "per_day",
+      "from_fact": "F3",
+      "pack_g": 300,
+      "daily_g": 10,
+      "basis": "¥199.00 ÷ (300 g ÷ 10 g per day)"
+     }
+    },
+    "cells": [
+     {
+      "item_id": "111",
+      "text": "详情页写每天约5.8元（2026-11-02 抓取）",
+      "evidence": [
+       {
+        "brand": "BrandA",
+        "item_id": "111",
+        "ref": "KB-IMG-A2"
+       }
+      ]
+     },
+     {
+      "item_id": "222",
+      "not_recorded": true
+     }
+    ],
+    "verdict": "lose",
+    "answered_by": "M5"
+   }
+  ]
+ },
+ "gaps": [
+  {
+   "kind": "learn",
+   "text": "领先者把检测证明放得更靠前",
+   "answered_by": "M2",
+   "left_out_because": null,
+   "claim_count": {
+    "n": 2,
+    "of": 2
+   },
+   "evidence": [
+    {
+     "brand": "BrandA",
+     "item_id": "111",
+     "ref": "KB-IMG-A1"
+    },
+    {
+     "brand": "BrandB",
+     "item_id": "222",
+     "ref": "KB-IMG-B1"
+    }
+   ]
+  },
+  {
+   "kind": "avoid",
+   "text": "领先者使用绝对化用语",
+   "answered_by": null,
+   "left_out_because": "违反广告法",
+   "evidence": [
+    {
+     "brand": "BrandB",
+     "item_id": "222",
+     "ref": "222_main_00.jpg"
+    }
+   ]
+  },
+  {
+   "kind": "counter",
+   "text": "领先者的数字没有来源，我们的检测有报告编号",
+   "answered_by": "D4",
+   "left_out_because": null,
+   "evidence": [
+    {
+     "brand": "BrandA",
+     "item_id": "111",
+     "ref": "111_detail_03.jpg"
+    }
+   ]
+  },
+  {
+   "kind": "test",
+   "text": "主图1试场景图和卖点图哪个点击高",
+   "answered_by": "M1",
+   "left_out_because": null,
+   "evidence": [
+    {
+     "brand": "BrandA",
+     "item_id": "111",
+     "ref": "KB-REV-A"
+    }
+   ]
+  }
+ ],
+ "fixes": [
+  {
+   "id": "X1",
+   "level": "P0",
+   "location": "主图1",
+   "current": "现状一句话",
+   "change_to": "首屏一句话讲清每天一勺",
+   "sample_copy": "每天一勺，约10克",
+   "picture_advice": "配图说明一句话",
+   "reason": "买家先要信任再要卖点",
+   "chain_stage": "first_screen",
+   "measure": "详情页跳出率"
+  },
+  {
+   "id": "X2",
+   "level": "P0",
+   "location": "详情第4屏",
+   "current": "现状一句话",
+   "change_to": "把检测证明从第4屏提到第2屏",
+   "sample_copy": "第三方检测，报告编号T-001",
+   "picture_advice": "配图说明一句话",
+   "reason": "领先者把检测证明放在前两屏，买家先要信任再要卖点",
+   "chain_stage": "trust",
+   "measure": "详情页跳出率",
+   "from_screen": "S4",
+   "evidence": [
+    {
+     "brand": "BrandA",
+     "item_id": "111",
+     "ref": "111_detail_03.jpg"
+    }
+   ]
+  },
+  {
+   "id": "X3",
+   "level": "P1",
+   "location": "详情第2屏",
+   "current": "现状一句话",
+   "change_to": "功效描述改成早晨冲一杯的场景",
+   "sample_copy": "早晨冲一杯",
+   "picture_advice": "配图说明一句话",
+   "reason": "买家先要信任再要卖点",
+   "chain_stage": "need",
+   "measure": "详情页跳出率",
+   "from_screen": "S2"
+  },
+  {
+   "id": "X4",
+   "level": "P1",
+   "location": "主图3",
+   "current": "现状一句话",
+   "change_to": "原料产地放进主图3",
+   "sample_copy": "原料来自澳洲",
+   "picture_advice": "配图说明一句话",
+   "reason": "买家先要信任再要卖点",
+   "chain_stage": "selling_point",
+   "measure": "详情页跳出率"
+  },
+  {
+   "id": "X5",
+   "level": "P1",
+   "location": "主图5",
+   "current": "现状一句话",
+   "change_to": "加上每天多少钱的算法",
+   "sample_copy": "每天约6.63元",
+   "picture_advice": "配图说明一句话",
+   "reason": "买家先要信任再要卖点",
+   "chain_stage": "close",
+   "measure": "详情页跳出率"
+  },
+  {
+   "id": "X6",
+   "level": "P2",
+   "location": "详情第4屏",
+   "current": "现状一句话",
+   "change_to": "绝对化说法换成检测报告编号",
+   "sample_copy": "检测报告编号T-001，可查",
+   "picture_advice": "配图说明一句话",
+   "reason": "买家先要信任再要卖点",
+   "chain_stage": "trust",
+   "measure": "详情页跳出率"
+  },
+  {
+   "id": "X7",
+   "level": "P2",
+   "location": "详情第5屏",
+   "current": "现状一句话",
+   "change_to": "收尾屏补上一罐吃多久",
+   "sample_copy": "300克一罐，约吃30天",
+   "picture_advice": "配图说明一句话",
+   "reason": "买家先要信任再要卖点",
+   "chain_stage": "close",
+   "measure": "详情页跳出率"
+  }
+ ],
+ "build": {
+  "main_size": [
+   750,
+   1000
+  ],
+  "style_lock": {
+   "palette": [
+    "#ffffff",
+    "#1e3a5f"
+   ],
+   "font": "Noto Sans CJK SC",
+   "layout": "grid"
+  },
+  "angle_note": "只有正面和背面两个角度，第3、4、5张改变大小或裁切",
+  "own_names": [
+   "demo-powder",
+   "胶原蛋白肽"
+  ]
+ },
+ "main_images": [
+  {
+   "id": "M1",
+   "role": "click",
+   "click_reason": "一个点击理由",
+   "doubt": "一眼看懂是什么",
+   "brief": {
+    "task": "任务",
+    "claim": "主张",
+    "structure": "包装居中",
+    "stress": "包装",
+    "weaken": "背景",
+    "leave_out": "道具"
+   },
+   "pack_angle": "front",
+   "varies": null,
+   "scene": "干净的厨房台面，清晨",
+   "comparison": null,
+   "checks": [
+    "缩略图上标题看得清"
+   ],
+   "leaders": [
+    {
+     "brand": "BrandA",
+     "item_id": "111",
+     "ref": "KB-IMG-A1",
+     "text": "每份约5克",
+     "kind": "number",
+     "job": "click",
+     "screen": 1,
+     "slots": [
+      {
+       "id": "s1",
+       "role": "headline",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.147
+       ],
+       "text": "每份约5克",
+       "point": "amount",
+       "sells": "让买家一眼知道：每份约5克"
+      }
+     ],
+     "goods": [
+      {
+       "text": "一句话讲清卖点",
+       "reason": "买家在缩略图上一眼看懂"
+      }
+     ],
+     "bads": [
+      {
+       "text": "字太满",
+       "reason": "缩略图上读不清"
+      }
+     ]
+    },
+    {
+     "brand": "BrandB",
+     "item_id": "222",
+     "ref": "KB-IMG-B1",
+     "text": "一勺搞定全天营养",
+     "kind": "scene",
+     "job": "click",
+     "screen": 1,
+     "slots": [
+      {
+       "id": "s1",
+       "role": "headline",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.147
+       ],
+       "text": "一勺搞定全天营养",
+       "point": "amount",
+       "sells": "让买家一眼知道：一勺搞定全天营养"
+      }
+     ],
+     "goods": [
+      {
+       "text": "一句话讲清卖点",
+       "reason": "买家在缩略图上一眼看懂"
+      }
+     ],
+     "bads": [
+      {
+       "text": "字太满",
+       "reason": "缩略图上读不清"
+      }
+     ]
+    }
+   ],
+   "layouts": [
+    {
+     "id": "A",
+     "slots": [
+      {
+       "id": "A1",
+       "role": "headline",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.49
+       ],
+       "budget": 8,
+       "takes": {
+        "item_id": "222",
+        "slot": "s1"
+       }
+      }
+     ],
+     "pack": [
+      0.25,
+      0.52,
+      0.5,
+      0.28
+     ],
+     "arrangement": {
+      "item_id": "111",
+      "how": "照这家图上的版面排：标题在上，包装在中间"
+     },
+     "uses": [
+      {
+       "item_id": "111",
+       "text": "一句话讲清卖点"
+      }
+     ]
+    }
+   ],
+   "copy": [
+    {
+     "id": "M1.1",
+     "text": "每日一勺 约10克",
+     "card": "K1",
+     "kind": "number",
+     "tier": "headline",
+     "sells": "让买家一眼看懂这一点",
+     "layout": "A",
+     "slot": "A1",
+     "against": {
+      "item_id": "222",
+      "text": "一勺搞定全天营养"
+     },
+     "point": "amount",
+     "source": "官网：每日10克",
+     "source_rank": "competitor",
+     "source_quote": [
+      {
+       "leader": "222",
+       "text": "一勺搞定全天营养"
+      },
+      {
+       "ref": "KB-WEB",
+       "text": "One scoop a day gives you 10 grams of collagen peptides."
+      }
+     ],
+     "review": {
+      "at_least_as_strong": true,
+      "theirs_has": [],
+      "terms": [
+       {
+        "theirs": "一勺",
+        "ours": "一勺"
+       }
+      ],
+      "reason": "领先者在这一位置写的是泛泛的好处，我们的句子带着已定的事实，给出的点击理由不弱于它"
+     }
+    }
+   ],
+   "directions": [
+    "卖点方向",
+    "场景方向",
+    "突破方向"
+   ]
+  },
+  {
+   "id": "M2",
+   "role": "trust_proof",
+   "click_reason": "一个点击理由",
+   "doubt": "凭什么信",
+   "brief": {
+    "task": "任务",
+    "claim": "主张",
+    "structure": "包装居中",
+    "stress": "包装",
+    "weaken": "背景",
+    "leave_out": "道具"
+   },
+   "pack_angle": "back",
+   "varies": null,
+   "scene": "干净的厨房台面，清晨",
+   "comparison": null,
+   "checks": [
+    "缩略图上标题看得清"
+   ],
+   "leaders": [
+    {
+     "brand": "BrandA",
+     "item_id": "111",
+     "ref": "KB-IMG-A1",
+     "text": "第三方检测 报告编号可查可验证",
+     "kind": "fact",
+     "job": "trust_proof",
+     "screen": 2,
+     "slots": [
+      {
+       "id": "s1",
+       "role": "headline",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.147
+       ],
+       "text": "第三方检测 报告编号可查可验证",
+       "point": "proof",
+       "sells": "让买家一眼知道：第三方检测 报告编号可查可验证"
+      }
+     ],
+     "goods": [
+      {
+       "text": "一句话讲清卖点",
+       "reason": "买家在缩略图上一眼看懂"
+      }
+     ],
+     "bads": [
+      {
+       "text": "字太满",
+       "reason": "缩略图上读不清"
+      }
+     ]
+    },
+    {
+     "brand": "BrandB",
+     "item_id": "222",
+     "ref": "KB-IMG-B1",
+     "text": "not_recorded",
+     "kind": "none",
+     "screen": 2
+    }
+   ],
+   "layouts": [
+    {
+     "id": "A",
+     "slots": [
+      {
+       "id": "A1",
+       "role": "headline",
+       "box": [
+        0.0,
+        0.0,
+        0.45,
+        0.3
+       ],
+       "budget": 14,
+       "takes": {
+        "item_id": "111",
+        "slot": "s1"
+       }
+      }
+     ],
+     "pack": [
+      0.25,
+      0.52,
+      0.5,
+      0.28
+     ],
+     "arrangement": {
+      "item_id": "111",
+      "how": "照这家图上的版面排：标题在上，包装在中间"
+     }
+    }
+   ],
+   "copy": [
+    {
+     "id": "M2.1",
+     "text": "第三方检测 报告编号T-001",
+     "card": "K2",
+     "kind": "number",
+     "tier": "headline",
+     "sells": "让买家一眼看懂这一点",
+     "layout": "A",
+     "slot": "A1",
+     "against": {
+      "item_id": "111",
+      "text": "第三方检测 报告编号可查可验证"
+     },
+     "point": "proof",
+     "source": "官网：每日10克",
+     "notes": [
+      {
+       "rule": "检测报告类的说法要对得上报告编号",
+       "source": "tmall-rules.md supplement_wording",
+       "safer": "写出报告编号T-001"
+      }
+     ],
+     "source_rank": "brand",
+     "source_quote": [
+      {
+       "ref": "KB-LAB",
+       "text": "Every batch is tested by an independent laboratory, report T-001."
+      }
+     ],
+     "review": {
+      "at_least_as_strong": true,
+      "theirs_has": [],
+      "terms": [
+       {
+        "theirs": "第三方检测",
+        "ours": "第三方检测"
+       }
+      ],
+      "reason": "领先者在这一位置写的是泛泛的好处，我们的句子带着已定的事实，给出的点击理由不弱于它"
+     }
+    }
+   ]
+  },
+  {
+   "id": "M3",
+   "role": "mechanism",
+   "click_reason": "一个点击理由",
+   "doubt": "为什么选它",
+   "brief": {
+    "task": "任务",
+    "claim": "主张",
+    "structure": "包装居中",
+    "stress": "包装",
+    "weaken": "背景",
+    "leave_out": "道具"
+   },
+   "pack_angle": "front",
+   "varies": "放大包装并裁切",
+   "scene": "干净的厨房台面，清晨",
+   "comparison": null,
+   "checks": [
+    "缩略图上标题看得清"
+   ],
+   "leaders": [
+    {
+     "brand": "BrandA",
+     "item_id": "111",
+     "ref": "KB-IMG-A1",
+     "text": "进口原料 / 澳洲牧场直供",
+     "kind": "fact",
+     "job": "mechanism",
+     "screen": 3,
+     "slots": [
+      {
+       "id": "s1",
+       "role": "headline",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.147
+       ],
+       "text": "进口原料",
+       "point": "origin",
+       "sells": "让买家一眼知道：进口原料"
+      },
+      {
+       "id": "s2",
+       "role": "benefit",
+       "box": [
+        0.05,
+        0.167,
+        0.9,
+        0.147
+       ],
+       "text": "澳洲牧场直供",
+       "point": "origin",
+       "sells": "让买家一眼知道：澳洲牧场直供"
+      }
+     ],
+     "goods": [
+      {
+       "text": "一句话讲清卖点",
+       "reason": "买家在缩略图上一眼看懂"
+      }
+     ],
+     "bads": [
+      {
+       "text": "字太满",
+       "reason": "缩略图上读不清"
+      }
+     ]
+    },
+    {
+     "brand": "BrandB",
+     "item_id": "222",
+     "ref": "KB-IMG-B1",
+     "text": "澳洲奶源",
+     "kind": "fact",
+     "job": "mechanism",
+     "screen": 3,
+     "slots": [
+      {
+       "id": "s1",
+       "role": "headline",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.147
+       ],
+       "text": "澳洲奶源",
+       "point": "origin",
+       "sells": "让买家一眼知道：澳洲奶源"
+      }
+     ],
+     "goods": [
+      {
+       "text": "一句话讲清卖点",
+       "reason": "买家在缩略图上一眼看懂"
+      }
+     ],
+     "bads": [
+      {
+       "text": "字太满",
+       "reason": "缩略图上读不清"
+      }
+     ]
+    }
+   ],
+   "layouts": [
+    {
+     "id": "A",
+     "slots": [
+      {
+       "id": "A1",
+       "role": "benefit",
+       "box": [
+        0.55,
+        0.0,
+        0.4,
+        0.3
+       ],
+       "budget": 6,
+       "takes": {
+        "item_id": "111",
+        "slot": "s2"
+       }
+      }
+     ],
+     "pack": [
+      0.25,
+      0.52,
+      0.5,
+      0.28
+     ],
+     "arrangement": {
+      "item_id": "111",
+      "how": "照这家图上的版面排：标题在上，包装在中间"
+     },
+     "uses": [
+      {
+       "item_id": "222",
+       "text": "一句话讲清卖点"
+      }
+     ]
+    }
+   ],
+   "copy": [
+    {
+     "id": "M3.1",
+     "text": "原料来自澳洲",
+     "card": "K3",
+     "kind": "fact",
+     "tier": "headline",
+     "sells": "让买家一眼看懂这一点",
+     "layout": "A",
+     "slot": "A1",
+     "against": {
+      "item_id": "111",
+      "text": "澳洲牧场直供"
+     },
+     "point": "origin",
+     "source_rank": "brand",
+     "source_quote": [
+      {
+       "ref": "KB-WEB",
+       "text": "Sourced from pasture-fed Australian herds."
+      }
+     ],
+     "review": {
+      "at_least_as_strong": true,
+      "theirs_has": [],
+      "terms": [
+       {
+        "theirs": "澳洲",
+        "ours": "澳洲"
+       }
+      ],
+      "reason": "领先者在这一位置写的是泛泛的好处，我们的句子带着已定的事实，给出的点击理由不弱于它"
+     }
+    }
+   ]
+  },
+  {
+   "id": "M4",
+   "role": "scene",
+   "click_reason": "一个点击理由",
+   "doubt": "我什么时候喝",
+   "brief": {
+    "task": "任务",
+    "claim": "主张",
+    "structure": "包装居中",
+    "stress": "包装",
+    "weaken": "背景",
+    "leave_out": "道具"
+   },
+   "pack_angle": "back",
+   "varies": "换成桌面场景",
+   "scene": "干净的厨房台面，清晨",
+   "comparison": null,
+   "checks": [
+    "缩略图上标题看得清"
+   ],
+   "leaders": [
+    {
+     "brand": "BrandA",
+     "item_id": "111",
+     "ref": "KB-IMG-A1",
+     "text": "早晨一杯",
+     "kind": "scene",
+     "job": "scene",
+     "screen": 4,
+     "slots": [
+      {
+       "id": "s1",
+       "role": "headline",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.147
+       ],
+       "text": "早晨一杯",
+       "point": "how_to_use",
+       "sells": "让买家一眼知道：早晨一杯"
+      }
+     ],
+     "goods": [
+      {
+       "text": "一句话讲清卖点",
+       "reason": "买家在缩略图上一眼看懂"
+      }
+     ],
+     "bads": [
+      {
+       "text": "字太满",
+       "reason": "缩略图上读不清"
+      }
+     ]
+    },
+    {
+     "brand": "BrandB",
+     "item_id": "222",
+     "ref": "KB-IMG-B1",
+     "text": "办公室也能喝",
+     "kind": "scene",
+     "job": "scene",
+     "screen": 4,
+     "slots": [
+      {
+       "id": "s1",
+       "role": "headline",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.147
+       ],
+       "text": "办公室也能喝",
+       "point": "how_to_use",
+       "sells": "让买家一眼知道：办公室也能喝"
+      }
+     ],
+     "goods": [
+      {
+       "text": "一句话讲清卖点",
+       "reason": "买家在缩略图上一眼看懂"
+      }
+     ],
+     "bads": [
+      {
+       "text": "字太满",
+       "reason": "缩略图上读不清"
+      }
+     ]
+    }
+   ],
+   "layouts": [
+    {
+     "id": "A",
+     "slots": [
+      {
+       "id": "A1",
+       "role": "headline",
+       "box": [
+        0.0,
+        0.3,
+        0.4,
+        0.2
+       ],
+       "budget": 6,
+       "takes": {
+        "item_id": "222",
+        "slot": "s1"
+       }
+      }
+     ],
+     "pack": [
+      0.25,
+      0.52,
+      0.5,
+      0.28
+     ],
+     "arrangement": {
+      "item_id": "111",
+      "how": "照这家图上的版面排：标题在上，包装在中间"
+     },
+     "uses": [
+      {
+       "item_id": "111",
+       "text": "一句话讲清卖点"
+      }
+     ]
+    }
+   ],
+   "copy": [
+    {
+     "id": "M4.1",
+     "text": "早晨冲一杯",
+     "card": "K4",
+     "kind": "scene",
+     "tier": "headline",
+     "sells": "让买家一眼看懂这一点",
+     "layout": "A",
+     "slot": "A1",
+     "against": {
+      "item_id": "222",
+      "text": "办公室也能喝"
+     },
+     "point": "how_to_use",
+     "source_rank": "brand",
+     "source_quote": [
+      {
+       "ref": "KB-WEB",
+       "text": "Stir one scoop into your morning coffee or tea."
+      }
+     ],
+     "review": {
+      "at_least_as_strong": true,
+      "theirs_has": [],
+      "terms": [
+       {
+        "theirs": "办公室",
+        "ours": "早晨"
+       }
+      ],
+      "reason": "领先者在这一位置写的是泛泛的好处，我们的句子带着已定的事实，给出的点击理由不弱于它"
+     }
+    }
+   ]
+  },
+  {
+   "id": "M5",
+   "role": "price_offer",
+   "click_reason": "一个点击理由",
+   "doubt": "值不值得买",
+   "brief": {
+    "task": "任务",
+    "claim": "主张",
+    "structure": "包装居中",
+    "stress": "包装",
+    "weaken": "背景",
+    "leave_out": "道具"
+   },
+   "pack_angle": "front",
+   "varies": "缩小包装加赠品位",
+   "scene": "干净的厨房台面，清晨",
+   "comparison": {
+    "competitor": null,
+    "verified_fact_ids": [],
+    "numbers": [
+     {
+      "value": "300克",
+      "fact_id": "F2"
+     }
+    ]
+   },
+   "checks": [
+    "缩略图上标题看得清"
+   ],
+   "leaders": [
+    {
+     "brand": "BrandA",
+     "item_id": "111",
+     "ref": "KB-IMG-A1",
+     "text": "每天约5.8元起",
+     "kind": "price",
+     "job": "price_offer",
+     "screen": 5,
+     "slots": [
+      {
+       "id": "s1",
+       "role": "promo",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.147
+       ],
+       "text": "每天约5.8元起",
+       "point": "price",
+       "sells": "让买家一眼知道：每天约5.8元起"
+      }
+     ],
+     "goods": [
+      {
+       "text": "一句话讲清卖点",
+       "reason": "买家在缩略图上一眼看懂"
+      }
+     ],
+     "bads": [
+      {
+       "text": "字太满",
+       "reason": "缩略图上读不清"
+      }
+     ]
+    },
+    {
+     "brand": "BrandB",
+     "item_id": "222",
+     "ref": "KB-IMG-B1",
+     "text": "not_recorded",
+     "kind": "none",
+     "screen": 5
+    }
+   ],
+   "layouts": [
+    {
+     "id": "A",
+     "slots": [
+      {
+       "id": "A1",
+       "role": "promo",
+       "box": [
+        0.55,
+        0.3,
+        0.4,
+        0.2
+       ],
+       "budget": 8,
+       "takes": {
+        "item_id": "111",
+        "slot": "s1"
+       }
+      }
+     ],
+     "pack": [
+      0.25,
+      0.52,
+      0.5,
+      0.28
+     ],
+     "arrangement": {
+      "item_id": "111",
+      "how": "照这家图上的版面排：标题在上，包装在中间"
+     }
+    }
+   ],
+   "copy": [
+    {
+     "id": "M5.1",
+     "text": "每天约6.63元",
+     "card": "K5",
+     "kind": "price",
+     "tier": "headline",
+     "sells": "让买家一眼看懂这一点",
+     "layout": "A",
+     "slot": "A1",
+     "against": {
+      "item_id": "111",
+      "text": "每天约5.8元起"
+     },
+     "point": "price",
+     "worked": {
+      "kind": "per_day",
+      "from_fact": "F3",
+      "pack_g": 300,
+      "daily_g": 10,
+      "basis": "¥199.00 ÷ (300 g ÷ 10 g per day)"
+     },
+     "source_rank": "brand",
+     "source_quote": [
+      {
+       "ref": "KB-WEB",
+       "text": "A 300 g tub lasts about thirty days."
+      }
+     ],
+     "review": {
+      "at_least_as_strong": true,
+      "theirs_has": [],
+      "terms": [
+       {
+        "theirs": "每天约",
+        "ours": "每天约"
+       }
+      ],
+      "reason": "领先者在这一位置写的是泛泛的好处，我们的句子带着已定的事实，给出的点击理由不弱于它"
+     }
+    }
+   ]
+  }
+ ],
+ "detail_screens": [
+  {
+   "id": "D1",
+   "mark": "rewritten",
+   "from_screen": "S2",
+   "old_text": "胶原蛋白很好",
+   "reason": null,
+   "module": "模块",
+   "goal": "目标",
+   "headline": "含I型和III型",
+   "body_points": [
+    "要点"
+   ],
+   "picture": "实拍图",
+   "assets": [
+    {
+     "need": "包装正面",
+     "status": "ready"
+    }
+   ],
+   "doubt": "含什么类型",
+   "design_note": "留白",
+   "copy": [
+    {
+     "id": "D1.1",
+     "text": "含I型和III型",
+     "card": "K6",
+     "kind": "fact",
+     "tier": "needed",
+     "sells": "让买家一眼看懂这一点",
+     "layout": "A",
+     "slot": "A1",
+     "point": "contents",
+     "against": {
+      "item_id": "111",
+      "text": "I型和III型都有，口感好"
+     },
+     "source_rank": "brand",
+     "source_quote": [
+      {
+       "ref": "KB-WEB",
+       "text": "Contains both type I and type III collagen."
+      }
+     ],
+     "review": {
+      "at_least_as_strong": true,
+      "theirs_has": [],
+      "terms": [
+       {
+        "theirs": "I型和III型",
+        "ours": "I型和III型"
+       }
+      ],
+      "reason": "领先者在这一位置写的是泛泛的好处，我们的句子带着已定的事实，给出的点击理由不弱于它"
+     }
+    }
+   ],
+   "leaders": [
+    {
+     "brand": "BrandA",
+     "item_id": "111",
+     "ref": "KB-IMG-A1",
+     "text": "I型和III型都有，口感好",
+     "kind": "fact",
+     "job": "mechanism",
+     "screen": 2,
+     "slots": [
+      {
+       "id": "s1",
+       "role": "headline",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.147
+       ],
+       "text": "I型和III型都有，口感好",
+       "point": "contents",
+       "sells": "让买家一眼知道：I型和III型都有，口感好"
+      }
+     ],
+     "goods": [
+      {
+       "text": "一句话讲清卖点",
+       "reason": "买家在缩略图上一眼看懂"
+      }
+     ],
+     "bads": [
+      {
+       "text": "字太满",
+       "reason": "缩略图上读不清"
+      }
+     ]
+    },
+    {
+     "brand": "BrandB",
+     "item_id": "222",
+     "none_here": "这家没有做这一屏"
+    }
+   ],
+   "layouts": [
+    {
+     "id": "A",
+     "slots": [
+      {
+       "id": "A1",
+       "role": "headline",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.49
+       ],
+       "budget": 13,
+       "takes": {
+        "item_id": "111",
+        "slot": "s1"
+       }
+      }
+     ],
+     "pack": [
+      0.25,
+      0.52,
+      0.5,
+      0.28
+     ],
+     "arrangement": {
+      "item_id": "111",
+      "how": "照这家图上的版面排：标题在上，包装在中间"
+     }
+    }
+   ]
+  },
+  {
+   "id": "D2",
+   "mark": "kept",
+   "from_screen": "S1",
+   "old_text": null,
+   "reason": null,
+   "module": "模块",
+   "goal": "目标",
+   "headline": "300克一罐，约吃30天",
+   "body_points": [
+    "要点"
+   ],
+   "picture": "实拍图",
+   "assets": [
+    {
+     "need": "包装正面",
+     "status": "ready"
+    }
+   ],
+   "doubt": "一罐吃多久",
+   "design_note": "留白",
+   "copy": [
+    {
+     "id": "D2.1",
+     "text": "300克一罐，约吃30天",
+     "card": "K7",
+     "kind": "fact",
+     "tier": "needed",
+     "sells": "让买家一眼看懂这一点",
+     "layout": "A",
+     "slot": "A1",
+     "point": "amount",
+     "against": {
+      "item_id": "111",
+      "text": "一罐300克，约吃一个月"
+     },
+     "source_rank": "brand",
+     "source_quote": [
+      {
+       "ref": "KB-WEB",
+       "text": "Each 300 g tub is about thirty daily servings."
+      }
+     ],
+     "review": {
+      "at_least_as_strong": true,
+      "theirs_has": [],
+      "terms": [
+       {
+        "theirs": "约吃",
+        "ours": "约吃"
+       }
+      ],
+      "reason": "领先者在这一位置写的是泛泛的好处，我们的句子带着已定的事实，给出的点击理由不弱于它"
+     }
+    }
+   ],
+   "leaders": [
+    {
+     "brand": "BrandA",
+     "item_id": "111",
+     "ref": "KB-IMG-A1",
+     "text": "一罐300克，约吃一个月",
+     "kind": "number",
+     "job": "mechanism",
+     "screen": 3,
+     "slots": [
+      {
+       "id": "s1",
+       "role": "headline",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.147
+       ],
+       "text": "一罐300克，约吃一个月",
+       "point": "amount",
+       "sells": "让买家一眼知道：一罐300克，约吃一个月"
+      }
+     ],
+     "goods": [
+      {
+       "text": "一句话讲清卖点",
+       "reason": "买家在缩略图上一眼看懂"
+      }
+     ],
+     "bads": [
+      {
+       "text": "字太满",
+       "reason": "缩略图上读不清"
+      }
+     ]
+    },
+    {
+     "brand": "BrandB",
+     "item_id": "222",
+     "none_here": "这家没有做这一屏"
+    }
+   ],
+   "layouts": [
+    {
+     "id": "A",
+     "slots": [
+      {
+       "id": "A1",
+       "role": "headline",
+       "box": [
+        0.0,
+        0.0,
+        0.45,
+        0.3
+       ],
+       "budget": 12,
+       "takes": {
+        "item_id": "111",
+        "slot": "s1"
+       }
+      }
+     ],
+     "pack": [
+      0.25,
+      0.52,
+      0.5,
+      0.28
+     ],
+     "arrangement": {
+      "item_id": "111",
+      "how": "照这家图上的版面排：标题在上，包装在中间"
+     }
+    }
+   ]
+  },
+  {
+   "id": "D3",
+   "mark": "new",
+   "from_screen": null,
+   "old_text": null,
+   "reason": "买家常问上班怎么喝，原页没有这一屏",
+   "module": "模块",
+   "goal": "目标",
+   "headline": "办公室也能冲",
+   "body_points": [
+    "要点"
+   ],
+   "picture": "实拍图",
+   "assets": [
+    {
+     "need": "包装正面",
+     "status": "ready"
+    }
+   ],
+   "doubt": "办公室能喝吗",
+   "design_note": "留白",
+   "copy": [
+    {
+     "id": "D3.1",
+     "text": "办公室也能冲",
+     "card": "K8",
+     "kind": "fact",
+     "tier": "needed",
+     "sells": "让买家一眼看懂这一点",
+     "layout": "A",
+     "slot": "A1",
+     "point": "how_to_use",
+     "source_rank": "brand",
+     "source_quote": [
+      {
+       "ref": "profile/preferences.md",
+       "text": "Buyers often mix a scoop at their office desks."
+      }
+     ]
+    }
+   ],
+   "leaders": [
+    {
+     "no_leader": true,
+     "reason": "九款里没有一款做上班冲饮这一屏"
+    }
+   ],
+   "layouts": [
+    {
+     "id": "A",
+     "slots": [
+      {
+       "id": "A1",
+       "role": "headline",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.49
+       ],
+       "budget": 7
+      }
+     ],
+     "pack": [
+      0.25,
+      0.52,
+      0.5,
+      0.28
+     ]
+    }
+   ]
+  },
+  {
+   "id": "D4",
+   "mark": "rewritten",
+   "from_screen": "S4",
+   "old_text": "全球最有效",
+   "reason": null,
+   "module": "模块",
+   "goal": "目标",
+   "headline": "检测报告编号T-001，可查",
+   "body_points": [
+    "要点"
+   ],
+   "picture": "实拍图",
+   "assets": [
+    {
+     "need": "包装正面",
+     "status": "ready"
+    }
+   ],
+   "doubt": "检测靠谱吗",
+   "design_note": "留白",
+   "copy": [
+    {
+     "id": "D4.1",
+     "text": "检测报告编号T-001，可查",
+     "card": "K10",
+     "kind": "fact",
+     "tier": "needed",
+     "sells": "让买家一眼看懂这一点",
+     "layout": "A",
+     "slot": "A1",
+     "point": "proof",
+     "against": {
+      "item_id": "111",
+      "text": "检测报告编号T-001，可查可验证"
+     },
+     "source_rank": "brand",
+     "source_quote": [
+      {
+       "ref": "KB-WEB",
+       "text": "Third-party test report T-001 is available on request."
+      }
+     ],
+     "review": {
+      "at_least_as_strong": true,
+      "theirs_has": [],
+      "terms": [
+       {
+        "theirs": "检测报告编号",
+        "ours": "检测报告编号"
+       }
+      ],
+      "reason": "领先者在这一位置写的是泛泛的好处，我们的句子带着已定的事实，给出的点击理由不弱于它"
+     }
+    }
+   ],
+   "leaders": [
+    {
+     "brand": "BrandA",
+     "item_id": "111",
+     "ref": "KB-IMG-A1",
+     "text": "检测报告编号T-001，可查可验证",
+     "kind": "number",
+     "job": "mechanism",
+     "screen": 6,
+     "slots": [
+      {
+       "id": "s1",
+       "role": "headline",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.147
+       ],
+       "text": "检测报告编号T-001，可查可验证",
+       "point": "proof",
+       "sells": "让买家一眼知道：检测报告编号T-001，可查可验证"
+      }
+     ],
+     "goods": [
+      {
+       "text": "一句话讲清卖点",
+       "reason": "买家在缩略图上一眼看懂"
+      }
+     ],
+     "bads": [
+      {
+       "text": "字太满",
+       "reason": "缩略图上读不清"
+      }
+     ]
+    },
+    {
+     "brand": "BrandB",
+     "item_id": "222",
+     "none_here": "这家没有做这一屏"
+    }
+   ],
+   "layouts": [
+    {
+     "id": "A",
+     "slots": [
+      {
+       "id": "A1",
+       "role": "headline",
+       "box": [
+        0.55,
+        0.0,
+        0.4,
+        0.3
+       ],
+       "budget": 17,
+       "takes": {
+        "item_id": "111",
+        "slot": "s1"
+       }
+      }
+     ],
+     "pack": [
+      0.25,
+      0.52,
+      0.5,
+      0.28
+     ],
+     "arrangement": {
+      "item_id": "111",
+      "how": "照这家图上的版面排：标题在上，包装在中间"
+     }
+    }
+   ]
+  },
+  {
+   "id": "D5",
+   "mark": "kept",
+   "from_screen": "S5",
+   "old_text": null,
+   "reason": null,
+   "module": "模块",
+   "goal": "目标",
+   "headline": "成分表见包装背面",
+   "body_points": [
+    "要点"
+   ],
+   "picture": "实拍图",
+   "assets": [
+    {
+     "need": "包装正面",
+     "status": "ready"
+    }
+   ],
+   "doubt": "成分是什么",
+   "design_note": "留白",
+   "copy": [
+    {
+     "id": "D5.1",
+     "text": "成分表见包装背面",
+     "card": "K11",
+     "kind": "fact",
+     "tier": "needed",
+     "sells": "让买家一眼看懂这一点",
+     "layout": "A",
+     "slot": "A1",
+     "point": "contents",
+     "against": {
+      "item_id": "111",
+      "text": "配料表见包装背面哦"
+     },
+     "source_rank": "brand",
+     "source_quote": [
+      {
+       "ref": "KB-WEB",
+       "text": "Ingredients: collagen peptides. Nothing else."
+      }
+     ],
+     "review": {
+      "at_least_as_strong": true,
+      "theirs_has": [],
+      "terms": [
+       {
+        "theirs": "包装背面",
+        "ours": "包装背面"
+       }
+      ],
+      "reason": "领先者在这一位置写的是泛泛的好处，我们的句子带着已定的事实，给出的点击理由不弱于它"
+     }
+    }
+   ],
+   "leaders": [
+    {
+     "brand": "BrandA",
+     "item_id": "111",
+     "ref": "KB-IMG-A1",
+     "text": "配料表见包装背面哦",
+     "kind": "fact",
+     "job": "mechanism",
+     "screen": 8,
+     "slots": [
+      {
+       "id": "s1",
+       "role": "headline",
+       "box": [
+        0.05,
+        0.0,
+        0.9,
+        0.147
+       ],
+       "text": "配料表见包装背面哦",
+       "point": "contents",
+       "sells": "让买家一眼知道：配料表见包装背面哦"
+      }
+     ],
+     "goods": [
+      {
+       "text": "一句话讲清卖点",
+       "reason": "买家在缩略图上一眼看懂"
+      }
+     ],
+     "bads": [
+      {
+       "text": "字太满",
+       "reason": "缩略图上读不清"
+      }
+     ]
+    },
+    {
+     "brand": "BrandB",
+     "item_id": "222",
+     "none_here": "这家没有做这一屏"
+    }
+   ],
+   "layouts": [
+    {
+     "id": "A",
+     "slots": [
+      {
+       "id": "A1",
+       "role": "headline",
+       "box": [
+        0.0,
+        0.3,
+        0.4,
+        0.2
+       ],
+       "budget": 9,
+       "takes": {
+        "item_id": "111",
+        "slot": "s1"
+       }
+      }
+     ],
+     "pack": [
+      0.25,
+      0.52,
+      0.5,
+      0.28
+     ],
+     "arrangement": {
+      "item_id": "111",
+      "how": "照这家图上的版面排：标题在上，包装在中间"
+     }
+    }
+   ]
+  }
+ ],
+ "deleted_screens": [
+  {
+   "from_screen": "S3",
+   "job": "trust_proof",
+   "reason": "品牌故事不回答任何买家疑问"
+  }
+ ],
+ "blockers": [
+  {
+   "id": "R1",
+   "kind": "ad_law",
+   "where": "详情第2屏",
+   "wrong": "写了“最有效”",
+   "why": "绝对化用语",
+   "safer": "有第三方检测报告",
+   "law_article": "广告法第九条第三项"
+  },
+  {
+   "id": "R2",
+   "kind": "platform_rule",
+   "where": "详情第4屏",
+   "wrong": "写了“国内现货”",
+   "why": "保税仓文案规则",
+   "safer": "从中国保税仓发货",
+   "rule_entry": "bonded.must_not"
+  },
+  {
+   "id": "R3",
+   "kind": "wrong_fact",
+   "where": "详情第1屏",
+   "wrong": "写成每天20克",
+   "why": "官网是每天10克",
+   "safer": "每日一勺约10克"
+  }
+ ],
+ "calls": [
+  {
+   "text": "官网的退款承诺放在详情页末尾，主图只写每日用量。"
+  },
+  {
+   "text": "D3 办公室冲饮这一屏读过的商品里没有一款做，保留它是因为买家常问上班怎么喝，原页没有回答。"
+  }
+ ],
+ "questions": [
+  {
+   "id": "Q1",
+   "text": "主图1要不要放大促价？",
+   "options": [
+    "放",
+    "不放"
+   ],
+   "recommended": "不放",
+   "full_text": "大促期间主图1是否写到手价。领先商品有的放价格或优惠，有的放赠品，案例不一致。"
+  }
+ ]
+}
