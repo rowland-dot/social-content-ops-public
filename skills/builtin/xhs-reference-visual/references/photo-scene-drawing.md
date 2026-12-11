@@ -27,7 +27,7 @@ python skills/shared/scripts/ai_image.py img2img --prompt "…" --image <画像�
 | 手参考图（issue 201、223），至多 2 张 | `--hand-image` |
 | 人物参考，见 [photo-scene-people.md](photo-scene-people.md) | `--identity-image` |
 | 要改的已批准的卡（issue 115），或包装重出两次仍不对时的另一张图（[photo-scene-approvals.md](photo-scene-approvals.md)），1 张 | `--base-image` |
-| 这张卡要出现封面的地方或已画过的东西（issue 301）：传封面；封面没拍到的东西，传第一张拍到它并已过检查的卡。不要求批准，不是这张卡自己的旧版本，1 张，不和 `--base-image` 一起给 | `--start-image`，紧跟商品图 |
+| 这张卡要出现封面的地方或已画过的东西（issue 301）：传哪张见 approvals 那页的“起点图”。不要求批准，不是这张卡自己的旧版本，1 张，不和 `--base-image` 一起给 | `--start-image`，紧跟商品图 |
 
 - 有起点图的卡，提示词写这张卡的新机位和新主体，不写“其余不变”；Codex 被告知保留它的地方和东西，机位和主体照提示词画（issue 301）。
 

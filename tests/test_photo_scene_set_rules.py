@@ -161,7 +161,8 @@ def test_issue_301_a_later_card_starts_from_the_earlier_picture_that_carries_its
     drawing, approvals, cover_versions = (allp[n] for n in (
         "photo-scene-drawing.md", "photo-scene-approvals.md", "photo-scene-cover-versions.md"))
     row = next(l for l in drawing.splitlines() if "`--start-image`" in l and l.startswith("|"))
-    for must in ("封面", "第一张拍到它并已过检查的卡", "不要求批准", "不是这张卡自己的旧版本"):
+    # finding 20 of the 2026-12-12 health review: the row points to approvals for which picture to pass, not a third copy of the rule
+    for must in ("封面", "起点图", "不要求批准", "不是这张卡自己的旧版本"):
         assert must in row, must
     assert "不再当风格参考传" in drawing  # the cover that is the starting picture is not also passed as a style reference
     assert "不写“其余不变”" in drawing

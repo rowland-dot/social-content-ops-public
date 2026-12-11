@@ -137,3 +137,124 @@ def test_every_new_post_takes_the_page_and_it_names_both_commands():
     assert "方向" in re.search(r"\*\*停下的地方：\*\*(.*)", skill).group(1).split("计划页")[0]
     for old in ("cover-versions", "drawing"):
         assert "选方向的帖子" in "".join((SKILL / "references" / f"photo-scene-{old}.md").read_text(encoding="utf-8").splitlines()[:4]), old
+
+
+# The 2026-12-12 health review of the photo skill: the old pages say, in a note, which text a picked-direction post skips.
+REFS = SKILL / "references"
+
+
+def page(name: str) -> str:
+    return (REFS / f"photo-scene-{name}.md").read_text(encoding="utf-8")
+
+
+def line_with(text: str, needle: str) -> str:
+    return next(l for l in text.splitlines() if needle in l)
+
+
+def head(name: str, n: int = 6) -> str:
+    return "".join(page(name).splitlines()[:n])
+
+
+def test_finding_1_two_failed_redraws_stop_the_post_and_the_pages_that_say_otherwise_point_back():
+    stop = line_with(page("picked-direction"), "两次还不过")
+    for must in ("停下", "不再画", "检查表", "approvals", "整套页"):
+        assert must in stop, must
+    assert "选方向的帖子" in line_with(page("check-order"), "没有次数上限")
+    assert "选方向的帖子" in line_with(page("set-page"), "一直不过的卡")
+    assert "选方向的帖子" in head("approvals") and "停下" in head("approvals")
+
+
+def test_finding_2_the_planning_page_opens_with_what_a_picked_direction_post_skips():
+    top = head("setting", 5)
+    for must in ("选方向的帖子", "风格锁", "不分摆拍和写实", "判断标准"):
+        assert must in top, must
+
+
+def test_findings_3_22_the_cover_table_has_one_way_per_path_and_the_old_names_are_explained():
+    plan, picked = page("plan-page"), page("picked-direction")
+    table = line_with(plan, "候选方向表")
+    assert "选方向的帖子" in table and "老办法" in table and "三个轴" in table
+    assert any("旧名" in l and "另外三个" in l for l in plan.splitlines() if "和另外两个怎么不同" in l)
+    assert "旧名" in line_with(plan, "layout-plan-card_1-ABC")
+    assert "旧名" in line_with(page("cover-versions"), "和另外两个怎么不同")
+    cells = line_with(picked, "封面 A、B、C、D 是同一个方向")
+    assert "记忆点" in cells and "必填" in cells and "撞上的卡和改法" in cells
+
+
+def test_finding_4_a_passing_try_is_copied_to_its_final_name_on_a_picked_direction_post():
+    picked = page("picked-direction")
+    assert "复制成" in picked and "images/cover-" in picked and "还不存在" in picked
+
+
+def test_finding_5_hand_lettering_is_the_one_prompt_easel_writes_on_a_picked_direction_post():
+    picked = page("picked-direction")
+    assert "手绘字除外" in line_with(picked, "Easel 不另写提示词")
+    lettering = line_with(picked, "ai_image.py")
+    for must in ("手绘字", "--base-image", "prompt_check.py", "draw_card.py"):
+        assert must in lettering, must
+
+
+def test_findings_6_14_editing_an_approved_card_on_a_picked_direction_post_uses_the_draw_command_and_its_request_file():
+    top = head("approvals")
+    for must in ("选方向的帖子", "draw_card.py", "--base", "--say", "request.txt", "收集的图", "提示词文件"):
+        assert must in top, must
+
+
+def test_finding_7_the_plan_line_is_sent_as_written_and_changing_it_means_a_new_approval():
+    picked = page("picked-direction")
+    assert "一个字都不会再改" not in picked
+    assert "重建计划页，重新批准" in line_with(picked, "照原样送出去")
+
+
+def test_finding_8_team_pictures_reach_codex_only_through_the_pick():
+    plan = line_with(page("plan-page"), "团队发来的哪几张图")
+    for must in ("老办法", "选方向的帖子", "给 Codex 看的图", "只是字"):
+        assert must in plan, must
+    assert "不会传" in line_with(page("picked-direction"), "给 Codex 看的图")
+
+
+def test_finding_9_hand_checks_on_a_picked_direction_post_do_not_wait_on_a_route():
+    top = head("hand-body-wording", 6)
+    for must in ("选方向的帖子", "不分摆拍和写实", "手的样子", "--hand"):
+        assert must in top, must
+    assert "选方向的帖子" in line_with(page("set-page"), "`## 手的样子`")
+
+
+def test_finding_10_the_overview_picture_is_never_listed_for_codex():
+    assert "并排总览图从不写" in line_with(page("picked-direction"), "给 Codex 看的图")
+
+
+def test_findings_12_15_16_17_18_23_the_pack_conflicts_are_overridden_in_the_study_pages_own_list():
+    study = page("topic-study")
+    block = study.split("不执行，以这里为准", 1)[1].split("\n## ", 1)[0]
+    for must in ("去 AI 感", "EXECUTION-BRIEF", "与其他图片的背景区别", "选主参考", "三个封面", "三个策略方向",
+                 "PORTRAIT-PROMPT-RULES", "`case/`", "photo-scene/case/"):
+        assert must in block, must
+
+
+def test_finding_13_the_same_person_comes_from_one_picture_chosen_in_a_stated_order():
+    person = line_with(page("picked-direction"), "--person")
+    for must in ("封面里有人", "第一张画出这个人", "模特图"):
+        assert must in person, must
+    assert "选方向的帖子" in page("people")
+
+
+def test_finding_20_the_same_objects_rule_is_compared_in_one_place_and_the_others_point_to_it():
+    picked = page("picked-direction")
+    standing = line_with(picked, "`每张卡同一样东西：`")
+    assert "check-order" in standing and "第一张拍到它" not in standing
+    assert "第一张拍到它" not in line_with(page("cover-versions"), "`--start-image ")
+    assert "第一张拍到它" not in line_with(page("drawing"), "`--start-image`")
+    assert sum(page(n).count("第一张拍到它") for n in ("approvals", "check-order", "drawing", "cover-versions",
+                                                        "setting", "set-page", "picked-direction")) == 2
+
+
+def test_finding_21_the_two_fixed_headings_are_named_and_the_real_size_is_written_once():
+    line = line_with(page("picked-direction"), "两节固定标题")
+    for must in ("`## 商品真实大小`", "`## 摆放和握法`", "商品的状态"):
+        assert must in line, must
+
+
+def test_finding_24_the_letters_on_the_directions_page_are_not_the_cover_letters():
+    line = line_with(page("picked-direction"), "图集的号")
+    assert "封面" in line and "图集名" in line

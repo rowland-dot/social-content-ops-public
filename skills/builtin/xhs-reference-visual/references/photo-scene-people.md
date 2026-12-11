@@ -1,6 +1,6 @@
 # 整个人入画的图：这个人是谁
 
-写计划、写提示词、画完检查时都读。摄影说明五样在 [photo-scene-setting.md](photo-scene-setting.md)，手和身体的检查在 [photo-scene-hand-body-wording.md](photo-scene-hand-body-wording.md)。
+写计划、写提示词、画完检查时都读。摄影说明五样在 [photo-scene-setting.md](photo-scene-setting.md)，手和身体的检查在 [photo-scene-hand-body-wording.md](photo-scene-hand-body-wording.md)。选方向的帖子不写提示词，身份图传哪张见 [photo-scene-picked-direction.md](photo-scene-picked-direction.md) 第 3 节。
 
 **计划（issue 92、110、283）**
 - 有没有人、露不露脸，按品牌和帖子的需要定，不是必须，也不是默认。
