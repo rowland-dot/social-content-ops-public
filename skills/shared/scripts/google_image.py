@@ -10,7 +10,8 @@
 
 硬规矩：
   - 子进程环境里清掉所有 Gemini / Google / OpenAI 的 key 变量，agy 因此没有任何办法改走按次计费的 key。
-  - 额度或限流用完就停，报出 `agy usage` 给的重置时间；绝不改走 Codex，绝不用付费额度。
+  - 额度或限流用完就停，带上 agy 的原话；重置时间先取它原话里的，没有才取 `agy usage` 里剩 0% 的那条
+    （出图工具有自己的限额，`agy usage` 不显示它；issue 311）。绝不改走 Codex，绝不用付费额度。
   - 只运行官方工具，绝不读它的登录文件（~/.gemini 下的东西）；只读它点名的那一张图。
 """
 
@@ -28,6 +29,7 @@ TOOL_MISSING = "GOOGLE_IMAGE_TOOL_MISSING"
 # 子进程里不留这些变量：有了它们 agy 才可能走按次计费的 key 模式。
 SCRUBBED_PREFIXES = ("GEMINI", "GOOGLE", "OPENAI")
 SCRUBBED_NAMES = ("CODEX_API_KEY", "IMG_API_KEY", "IMG_BASE_URL", "ANTHROPIC_API_KEY")
+RESET_AFTER = re.compile(r"reset after ([0-9hms]+)", re.IGNORECASE)
 IMAGE_PATH = re.compile(r"(/[^\s\"'`]+\.(?:png|jpe?g|webp))", re.IGNORECASE)
 LIMIT_WORDS = re.compile(r"quota|exhausted|rate.?limit|limit reached|too many requests|\b429\b", re.IGNORECASE)
 USAGE_TIMEOUT = 30
@@ -75,21 +77,24 @@ def usage_lines(exe: str) -> list[tuple[str, int, str]]:
     return lines
 
 
-def reset_time(exe: str) -> str:
-    """额度用完时 Google 说的重置时间：优先剩 0% 的那条，没有就取最早的重置时间；读不出来就直说。"""
-    lines = usage_lines(exe)
-    empty = [t for _, pct, t in lines if pct == 0 and t]
-    times = empty or [t for _, _, t in lines if t]
-    return min(times) if times else "（agy usage 没有给出重置时间）"
+def reset_time(exe: str, said: str) -> str:
+    """Google 说的重置时间：agy 原话里的“reset after …”；没有就取 `agy usage` 里剩 0% 的那条；都没有就直说。
+    剩得不是 0% 的那几条说的是别的限额，不拿来当这次的重置时间。"""
+    found = RESET_AFTER.search(said)
+    if found:
+        return f"{found.group(1)} 之后 / after {found.group(1)}"
+    times = [t for _, pct, t in usage_lines(exe) if pct == 0 and t]
+    return min(times) if times else "（Google 没有说 / Google did not say）"
 
 
-def limit_error(exe: str) -> GoogleImageError:
-    when = reset_time(exe)
+def limit_error(exe: str, said: str) -> GoogleImageError:
+    when = reset_time(exe, said)
+    words = said.strip()[-600:]
     return GoogleImageError(
-        f"Google AI Pro 订阅的出图额度（Nano Banana 3）这会儿用完了，重置时间：{when}。"
-        "本项目不会改用 Codex，也不会用付费额度；等到重置后再出图，或者把 .env 里的 IMG_PROVIDER 改成 codex。"
-        f" The Google plan's image allowance is used up; it resets at {when}. "
-        "Nothing was drawn, and Easel will not switch to Codex or paid credits on its own.")
+        f"Google AI Pro 订阅的出图额度（Nano Banana 3）这会儿用完了，重置时间：{when}。agy 的原话：{words}"
+        " 本项目不会改用 Codex，也不会用付费额度；等到重置后再出图，或者把 .env 里的 IMG_PROVIDER 改成 codex。"
+        f" The Google plan's image allowance is used up; it resets {when}. agy said: {words}"
+        " Nothing was drawn, and Easel will not switch to Codex or paid credits on its own.")
 
 
 def check() -> tuple[bool, str]:
@@ -138,7 +143,7 @@ def draw(prompt: str, images: list[str], *, ratio: str | None = None, timeout: i
     said = " ".join((done.stdout, done.stderr, response))
     if done.returncode != 0 or (result.get("status") not in (None, "SUCCESS")):
         if LIMIT_WORDS.search(said):
-            raise limit_error(exe)
+            raise limit_error(exe, response or (done.stderr or done.stdout))
         detail = (done.stderr or done.stdout).strip()[-600:]
         raise GoogleImageError(f"agy 退出码 {done.returncode}：{detail}")
     drawn = [Path(p) for p in IMAGE_PATH.findall(response)]
@@ -148,7 +153,7 @@ def draw(prompt: str, images: list[str], *, ratio: str | None = None, timeout: i
             and p.stat().st_mtime >= started - 2]
     if not mine:
         if LIMIT_WORDS.search(response):
-            raise limit_error(exe)
+            raise limit_error(exe, response)
         if TOOL_MISSING in response:
             raise GoogleImageError("agy 的内置 generate_image 工具不可用。不会回退到付费 key 或 Codex；"
                                    "请升级或重新登录 agy 后再试。")

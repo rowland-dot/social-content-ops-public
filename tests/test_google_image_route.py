@@ -33,6 +33,10 @@ pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="fake codex and 
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
+# the drawing tool's reply on 2026-12-12 while `agy usage` still showed 92% of the five-hour limit (issue 311)
+TOOL_QUOTA = ("image generation quota exceeded, try again later: transport error (ResourceExhausted, HTTP 429): "
+              "You have exhausted your capacity on this model. Your quota will reset after 1h57m52s.")
+
 # Records every call (arguments and standard input), then behaves like the real Codex stream:
 # the first event names the thread, the picture lands in $CODEX_HOME/generated_images/<thread>/.
 FAKE_CODEX = r'''#!{python}
@@ -88,6 +92,10 @@ if argv[:1] == ["usage"]:
 if mode == "quota":
     print(json.dumps({{"status": "ERROR", "response": "429 QUOTA_EXHAUSTED: image generation limit reached"}}))
     sys.exit(1)
+# issue 311: the drawing tool's own limit, which `agy usage` does not show (its lines still have room)
+if mode == "tool-quota":
+    print(json.dumps({{"status": "ERROR", "response": "{tool_quota}"}}))
+    sys.exit(1)
 if mode == "crash":
     print("boom", file=sys.stderr)
     sys.exit(7)
@@ -133,7 +141,7 @@ def world(tmp_path):
     bin_dir.mkdir()
     codex_png = make_png(tmp_path / "codex-drawn.png")
     for name, body in (("codex", FAKE_CODEX.format(python=sys.executable, png_hex=codex_png.read_bytes().hex())),
-                       ("agy", FAKE_AGY.format(python=sys.executable))):
+                       ("agy", FAKE_AGY.format(python=sys.executable, tool_quota=TOOL_QUOTA))):
         exe = bin_dir / name
         exe.write_text(body, encoding="utf-8")
         exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
@@ -447,6 +455,24 @@ def test_at_googles_limit_the_command_stops_with_the_reset_time_and_never_starts
     assert world.codex_calls() == []
     for hint in PAID_HINTS:
         assert hint not in r.stderr, f"the stop message points at a paid route ({hint}): {r.stderr}"
+
+
+def test_at_googles_limit_the_drawing_is_not_tried_again(world):
+    out = world.root / "outputs/咖啡新品/cover.png"
+    run(world, AI_IMAGE, "text2img", "--prompt", "x", "--output", str(out), env_extra={"FAKE_AGY_MODE": "quota"})
+    assert len(world.draw_calls()) == 1
+
+
+def test_the_drawing_tools_own_limit_stops_with_agys_words_and_its_reset_time_not_one_from_usage(world):
+    """issue 311: `agy usage` shows other limits, still with room; their reset times are not this one's."""
+    out = world.root / "outputs/咖啡新品/cover.png"
+    r = run(world, AI_IMAGE, "text2img", "--prompt", "x", "--output", str(out), env_extra={"FAKE_AGY_MODE": "tool-quota"})
+    assert r.returncode != 0
+    assert "You have exhausted your capacity on this model. Your quota will reset after 1h57m52s." in r.stderr, r.stderr
+    assert "after 1h57m52s" in r.stderr.split("agy said")[0], r.stderr
+    assert "2026-12-12T23:45:18Z" not in r.stderr and "2026-12-18T18:45:18Z" not in r.stderr, r.stderr
+    assert len(world.draw_calls()) == 1 and world.codex_calls() == []
+    assert not out.exists()
 
 
 def test_at_googles_limit_a_batch_saves_none_of_the_files(world):
