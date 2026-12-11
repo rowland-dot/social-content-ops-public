@@ -29,6 +29,7 @@ A set page of five cards or more is always `row`; --row changes nothing there.
 
 Usage:
     plan_page.py build  --plan <set-plan.md> [--sets-folder <folder of studied-set images>] [-o <page.html>]
+    plan_page.py directions --plan <set-plan.md> [--sets-folder <folder>] [-o <page.html>]
     plan_page.py covers --plan <set-plan.md> [--images-folder <folder of cover-A/B/C/D images>] [--mix <A+C>] [--row] [-o <page.html>]
     plan_page.py set    --plan <set-plan.md> [--images-folder <folder of card-<卡> images>] [--checks-folder <folder of card-<卡>.md>] [--row] [-o <page.html>]
 
@@ -63,7 +64,11 @@ SECTIONS = {
     "逐张计划": ["卡", "读者的问题", "主体", "场景和小事", "道具", "机位", "短文案", "包装角色", "手和人物", "借的图集"],
     "颜色和层级": ["层级", "颜色", "覆盖的元素"],
     "图标清单": ["图标", "意思", "出现的卡"],
+    "选定的方向": ["图集", "谁选的", "日期", "原话", "给 Codex 看的图"],
 }
+PICK, JUDGEMENT = "选定的方向", "判断标准"  # issue 305: both in the plan of a post that follows one picked direction, or neither
+OTHER_COVERS = re.compile(r"(?:方向|封面)\s*[ABCD](?![A-Za-z])")
+DIRECTIONS_PAGE_NAME = "方向选择页.html"
 NO_ICONS = "这套不用图标"
 DEFAULT_PAGE_NAME = "计划页-审批稿.html"
 COVERS_PAGE_NAME = "封面对比页.html"
@@ -115,11 +120,36 @@ def rows_of(name: str, found: list[tuple[str, list[str]]]) -> list[dict[str, str
     return out
 
 
-def check_directions(directions: list[dict[str, str]], sets: dict) -> None:
+def picked_direction(rows: dict, text: str) -> dict[str, str] | None:
+    """The plan's one picked direction (issue 305); None for a plan without that section."""
+    picks = rows.get(PICK)
+    if picks is None:
+        if re.search(rf"^#+\s.*{PICK}", text, re.M):  # a pick written as a sentence must not pass for no pick
+            _die(f"「{PICK}」下面没有表：一行，列依次为 {' | '.join(SECTIONS[PICK])}。{LAYOUT_HINT}")
+        return None
+    if len(picks) != 1:
+        _die(f"「{PICK}」应只有一行，找到 {len(picks)} 行：整篇只走一个方向。{LAYOUT_HINT}")
+    empty = [k for k, v in picks[0].items() if not v]
+    if empty:
+        _die(f"「{PICK}」：{'、'.join(empty)} 一格是空的。{LAYOUT_HINT}")
+    return picks[0]
+
+
+def check_first_card(row: dict[str, str]) -> None:
+    """A cover's request is the first card's whole row (issue 305), so the row may not talk about one cover apart from another."""
+    for column, cell in row.items():
+        named = OTHER_COVERS.search(cell)
+        if named:
+            _die(f"「逐张计划」卡 {row['卡']} 的 {column} 一格写了「{named.group(0)}」：这一行四个封面共用，"
+                 f"只写四个封面都一样的；哪个封面不一样，写进「封面方向」那一行。{LAYOUT_HINT}")
+
+
+def check_directions(directions: list[dict[str, str]], sets: dict, pick: dict[str, str] | None = None) -> None:
     """A, B, C and D first, each on a different studied set and differing from the others on every axis; any rows after
-    them are mixed picks (issues 88, 99, 140)."""
+    them are mixed picks (issues 88, 99, 140). With a picked direction (issue 305) every row borrows the picked set, and no
+    two of the four share all three axes."""
     count = len(DIRECTION_LETTERS)
-    if len(sets) < count:
+    if pick is None and len(sets) < count:
         _die(f"「研究的图集」只有 {len(sets)} 套，不足四套：{LETTER_LIST} 四个封面要借四套不同的图集，不重用一套，也不凭空编方向。{LAYOUT_HINT}")
     kept, mixed = directions[:count], directions[count:]
     if [r["方向"] for r in kept] != DIRECTION_LETTERS:
@@ -135,8 +165,14 @@ def check_directions(directions: list[dict[str, str]], sets: dict) -> None:
         for name in row["借的图集"].split("、") if row in mixed else [row["借的图集"]]:
             if name not in sets:
                 _die(f"{where}：借的图集不在「研究的图集」表里：「{name}」")
+            if pick and name != pick["图集"]:
+                _die(f"{where}：借的图集是「{name}」，这篇选定的方向是「{pick['图集']}」，封面都走选定的方向")
     for i, row in enumerate(kept):
         for other in kept[:i]:
+            if pick:
+                if all(row[axis] == other[axis] for axis in AXES):
+                    _die(f"「封面方向」方向 {row['方向']}：和方向 {other['方向']} 的角度、取景、领头都一样，至少要有一样不同")
+                continue
             if row["借的图集"] == other["借的图集"]:
                 _die(f"「封面方向」方向 {row['方向']}：和方向 {other['方向']} 借了同一个图集「{row['借的图集']}」，四个方向要借四套不同的图集")
             for axis in AXES:
@@ -171,11 +207,18 @@ def read_plan(text: str, sets_folder: Path) -> dict:
         if row["图集"] in sets:
             _die(f"{where}：两行用了同一个图集名")
         sets[row["图集"]] = row
-    check_directions(sections["封面方向"], sets)
+    pick = picked_direction(sections, text)
+    if pick:
+        if pick["图集"] not in sets:
+            _die(f"「{PICK}」：选的图集不在「研究的图集」表里：「{pick['图集']}」")
+        check_first_card(sections["逐张计划"][0])
+    check_directions(sections["封面方向"], sets, pick)
     axes_line(text)
     for row in sections["逐张计划"]:
         if row["借的图集"] not in sets:
             _die(f"「逐张计划」卡 {row['卡']}：借的图集不在「研究的图集」表里：「{row['借的图集']}」")
+        if pick and row["借的图集"] != pick["图集"]:
+            _die(f"「逐张计划」卡 {row['卡']}：借的图集是「{row['借的图集']}」，这篇选定的方向是「{pick['图集']}」")
     for row in sections["颜色和层级"]:
         if len(HEX.findall(row["颜色"])) != 1:
             _die(f"「颜色和层级」层级 {row['层级']}：颜色一格没有有效的十六进制值（写成「颜色名 #RRGGBB」）：{row['颜色']}")
@@ -250,10 +293,11 @@ p.line,p.axes{margin:6px 0;font-size:16px;line-height:1.65;white-space:pre-wrap}
 
 
 FIXED_SECTIONS = [  # issue 123: the set plan's sections, in this order; （…） and … are the post's own content
-    "研究了哪一次", "研究的图集", "同一个家（…）", "人物：同一个人，身份来源只有一张", "服装（…）", "人物真实感（…）",
+    "研究了哪一次", "研究的图集", PICK, "同一个家（…）", "人物：同一个人，身份来源只有一张", "服装（…）", "人物真实感（…）",
     "逐张计划", "真实包装照片清单", "真实状态来源清单", "封面方向", "字体体系（…）", "颜色和层级", "图标清单",
-    "上图逐字清单（…）", "已定的…件事（…）", "出图顺序（…）"]
-PICTURE_SECTIONS = {3, 7, 8, 10}  # the sections whose backticked image files the page shows after them
+    "上图逐字清单（…）", "已定的…件事（…）", "出图顺序（…）", JUDGEMENT]
+PICKED_SECTIONS = (PICK, JUDGEMENT)
+PICTURE_SECTIONS = {4, 8, 9, 11}  # the sections whose backticked image files the page shows after them
 PICTURE = re.compile(r"`([^`\n]+\.(?:png|jpe?g|webp))`", re.I)
 SECTION_HEADING = re.compile(r"^##\s+(.*?)\s*$")
 CANDIDATES = "候选方向表"  # the candidate cover table: its heading shows, its rows stay in the plan file
@@ -283,8 +327,9 @@ def check_sections(text: str, name: str) -> list[tuple[int, str]]:
         if found and i < found[-1][0]:
             _die(f"{name}「{m.group(1)}」：段落顺序不对，应排在「{FIXED_SECTIONS[found[-1][0]]}」前面。{LAYOUT_HINT}")
         found.append((i, m.group(1)))
-    for i, fixed in enumerate(FIXED_SECTIONS):
-        if not any(j == i for j, _ in found):
+    present = {FIXED_SECTIONS[j] for j, _ in found}
+    for fixed in FIXED_SECTIONS:
+        if fixed not in present and (fixed not in PICKED_SECTIONS or present & set(PICKED_SECTIONS)):
             _die(f"{name}缺一段：「{fixed}」。{LAYOUT_HINT}")
     return found
 
@@ -563,7 +608,9 @@ def wording_sections(copy: Path, text: str) -> list[str]:
 
 def build_page(plan: Path, sets_folder: Path, page: Path, copy_file: str | None = None) -> str:
     text = plan.read_text(encoding="utf-8")
-    check_sections(text, plan.name)
+    headings = check_sections(text, plan.name)
+    if any(h == JUDGEMENT for _, h in headings) and not section_lines(plan, JUDGEMENT):
+        _die(f"{plan.name}「{JUDGEMENT}」：这一段是空的。{LAYOUT_HINT}")
     check_heading_commas(text)
     copy = find_copy(plan, copy_file)
     pictures = named_pictures(text, plan, plan.name)
@@ -598,15 +645,40 @@ def cover_file(images: Path, letter: str) -> Path:
     return found[0]
 
 
+def build_directions_page(plan: Path, sets_folder: Path, page: Path) -> str:
+    """Every studied set as a choice, lettered in the order of the table (issue 305). Needs only the 研究的图集 table."""
+    text = plan.read_text(encoding="utf-8")
+    rows = rows_of("研究的图集", tables(text))
+    if rows is None:
+        _die(f"计划里缺一张表：标题含「研究的图集」的表，列依次为 {' | '.join(SECTIONS['研究的图集'])}。{LAYOUT_HINT}")
+    title = next((m.group(1) for m in re.finditer(r"^#\s+(.*?)\s*$", text, re.M)), plan.parent.name)
+    articles = []
+    for i, row in enumerate(rows):
+        image = sets_folder / row["并排图"]
+        if not row["并排图"] or not image.is_file():
+            _die(f"「研究的图集」图集 {row['图集']}：并排图「{row['并排图']}」不在磁盘上（找过 {sets_folder}）")
+        letter = chr(ord("A") + i)
+        path = os.path.relpath(image, page.parent).replace(os.sep, "/")
+        articles.append(f'<article class="cover" data-direction="{letter}"><h3 class="cover-label">{letter}　{e(row["图集"])}</h3>'
+                        f'<img class="cover-image" src="{quote(path)}" alt="{e(row["图集"])}"><p>{e(row["借什么"])}</p>'
+                        f'<p class="lead">点赞 {e(row["点赞"])}　收藏 {e(row["收藏"])}</p></article>')
+    return (
+        '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f'<title>{e(title)}</title><style>{STYLE}</style></head><body><div class="wrap"><h1>{e(title)}</h1>\n'
+        '<h2>选一个方向</h2>\n<p class="lead">整篇照选定的这一个来。都不合适，就给自己的参考图。</p>\n'
+        '<div class="covers">\n' + "\n".join(articles) + '\n</div>\n</div></body></html>\n')
+
+
 def build_covers_page(plan: Path, images: Path, page: Path, mix: str | None = None, one_row: bool = False) -> str:
     text = plan.read_text(encoding="utf-8")
     found = tables(text)
-    sections = {name: rows_of(name, found) for name in ("研究的图集", "封面方向")}
+    sections = {name: rows_of(name, found) for name in ("研究的图集", "封面方向", PICK)}
     for name, rows in sections.items():
-        if rows is None:
+        if rows is None and name != PICK:
             _die(f"计划里缺一张表：标题含「{name}」的表，列依次为 {' | '.join(SECTIONS[name])}。{LAYOUT_HINT}")
     sets = {r["图集"]: r for r in sections["研究的图集"]}
-    check_directions(sections["封面方向"], sets)
+    check_directions(sections["封面方向"], sets, picked_direction(sections, text))
     title = next((m.group(1) for m in re.finditer(r"^#\s+(.*?)\s*$", text, re.M)), plan.parent.name)
     shown = sections["封面方向"][:len(DIRECTION_LETTERS)]
     if mix:
@@ -793,6 +865,19 @@ def cmd_covers(a) -> int:
     return 0
 
 
+def cmd_directions(a) -> int:
+    plan = Path(a.plan)
+    if not plan.is_file():
+        _die(f"plan not found: {plan}")
+    sets_folder = Path(a.sets_folder) if a.sets_folder else plan.parent / DEFAULT_SETS_FOLDER
+    page = Path(a.output) if a.output else plan.parent / DIRECTIONS_PAGE_NAME
+    content = build_directions_page(plan, sets_folder, page)
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text(content, encoding="utf-8")
+    print(f"OK: {page}")
+    return 0
+
+
 def plan_page_name(plan: Path) -> str:
     """Inside a post folder (<brand>/<month plan>/帖子NN MM-DD <topic>/photo-scene/), the page says brand, post, date and
     topic at first sight (issue 144); anywhere else it keeps the plain default name."""
@@ -928,6 +1013,11 @@ def main() -> int:
     p.add_argument("--copy", help="the post's copy file (default: 草稿.md or note.md beside the plan or in the post folder)")
     p.add_argument("-o", "--output", help="the page to write (default: beside the plan)")
     p.set_defaults(func=cmd_build)
+    q = sub.add_parser("directions", help="build the page that shows every studied set, for a person to pick one direction")
+    q.add_argument("--plan", required=True, help="the post's set-plan.md; only its 研究的图集 table is needed")
+    q.add_argument("--sets-folder", help="the folder of studied-set images (default: image-sets/ beside the plan)")
+    q.add_argument("-o", "--output", help="the page to write (default: beside the plan)")
+    q.set_defaults(func=cmd_directions)
     c = sub.add_parser("covers", help="build the page that shows the four drawn covers (a two-by-two grid by default)")
     c.add_argument("--plan", required=True, help="the post's set-plan.md")
     c.add_argument("--images-folder", help="the folder of cover-A/B/C/D images (default: images/ beside the plan)")

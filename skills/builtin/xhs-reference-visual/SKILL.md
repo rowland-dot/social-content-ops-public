@@ -20,6 +20,7 @@ layer: produce
 | 到这一步 | 读这一页 |
 |---|---|
 | 1 开工、研究 | [photo-scene-topic-study.md](references/photo-scene-topic-study.md) |
+| 负责人点名“选方向”的帖子（试用，issue 305）：研究完，写计划之前 | [photo-scene-picked-direction.md](references/photo-scene-picked-direction.md) |
 | 2 写套系计划 | [photo-scene-setting.md](references/photo-scene-setting.md) |
 | 3 计划的格式、卡上的字、计划页 | [photo-scene-plan-page.md](references/photo-scene-plan-page.md) |
 | 4 四个封面，摆拍和写实两条路线 | [photo-scene-cover-versions.md](references/photo-scene-cover-versions.md) |
