@@ -125,6 +125,7 @@ def work(tmp_path):
     for name, body in COMPANIONS.items():
         (tmp_path / name).write_text(body, encoding="utf-8")
     (tmp_path / "草稿.md").write_text(COPY, encoding="utf-8")
+    (tmp_path / "先前的计划页.pdf").write_bytes(b"")  # these plans hold no picked direction, so the post was planned before issue 305
     return tmp_path
 
 

@@ -1,6 +1,7 @@
 """Issue 305: a photo post's plan holds one picked direction. Seam: the command line of plan_page.py, on the example plan of
 tests/test_xhs_plan_page.py with the two new sections added. A plan without them is covered by that file, unchanged."""
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -108,7 +109,22 @@ def test_the_directions_page_shows_every_set_and_needs_nothing_else_in_the_plan(
     stops(run(), "oat-cup-C.png")
 
 
-def test_the_new_page_is_on_trial_and_names_both_commands():
+def test_a_new_plan_without_a_pick_stops_and_one_whose_plan_page_already_exists_still_builds(work):
+    (work / "先前的计划页.pdf").unlink()
+    stops(_plan.build(work, _plan.plan_text()), "选定的方向", "photo-scene-picked-direction.md")
+    assert not list(work.glob("*计划页*"))
+    (work / "方向选择页.html").write_text("x", encoding="utf-8")  # the page of choices is not a plan page
+    stops(_plan.build(work, _plan.plan_text()), "选定的方向")
+    (work / "测试 帖子01 计划页.html").write_text("x", encoding="utf-8")
+    builds(_plan.build(work, _plan.plan_text()))
+
+
+def test_every_new_post_takes_the_page_and_it_names_both_commands():
     page = (SKILL / "references" / "photo-scene-picked-direction.md").read_text(encoding="utf-8")
-    for must in ("试用", "plan_page.py directions", "draw_card.py", "从不传给 Codex"):
+    skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+    for must in ("每篇新帖子都走这一页", "plan_page.py directions", "draw_card.py", "从不传给 Codex"):
         assert must in page, must
+    assert "试用" not in page + skill
+    assert "方向" in re.search(r"\*\*停下的地方：\*\*(.*)", skill).group(1).split("计划页")[0]
+    for old in ("cover-versions", "drawing"):
+        assert "选方向的帖子" in "".join((SKILL / "references" / f"photo-scene-{old}.md").read_text(encoding="utf-8").splitlines()[:4]), old

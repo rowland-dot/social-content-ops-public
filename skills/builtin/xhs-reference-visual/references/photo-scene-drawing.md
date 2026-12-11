@@ -1,5 +1,7 @@
 # 每次写提示词、出图（摆拍路线）
 
+**选方向的帖子（2026-12-12 起的每一篇）照 [photo-scene-picked-direction.md](photo-scene-picked-direction.md) 出图，这一页只用三样：只有 Codex 能改它画的图、手绘字怎么写、Codex 拒绝了怎么办。**
+
 **Codex 画的图只有 Codex 能改：要改，让 Codex 重画。从不用代码抠、贴、补、模糊或改色，Easel 和各个会话都一样。看图、评判和打字的字照旧（issue 296）。**
 
 写实路线的图只用 `--route realistic`，写法在 [photo-scene-cover-versions.md](photo-scene-cover-versions.md)；这一页要写进提示词的、要多带的参考图，只管摆拍（issue 280）。画里有手、手臂、腿或人，先读 [photo-scene-hand-body-wording.md](photo-scene-hand-body-wording.md)。

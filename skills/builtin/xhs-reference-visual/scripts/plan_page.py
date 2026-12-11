@@ -297,6 +297,7 @@ FIXED_SECTIONS = [  # issue 123: the set plan's sections, in this order; （…�
     "逐张计划", "真实包装照片清单", "真实状态来源清单", "封面方向", "字体体系（…）", "颜色和层级", "图标清单",
     "上图逐字清单（…）", "已定的…件事（…）", "出图顺序（…）", JUDGEMENT]
 PICKED_SECTIONS = (PICK, JUDGEMENT)
+PLANNED_BEFORE = "*计划页*"  # a plan page already beside the plan: the post began before a picked direction was asked of every post
 PICTURE_SECTIONS = {4, 8, 9, 11}  # the sections whose backticked image files the page shows after them
 PICTURE = re.compile(r"`([^`\n]+\.(?:png|jpe?g|webp))`", re.I)
 SECTION_HEADING = re.compile(r"^##\s+(.*?)\s*$")
@@ -609,6 +610,9 @@ def wording_sections(copy: Path, text: str) -> list[str]:
 def build_page(plan: Path, sets_folder: Path, page: Path, copy_file: str | None = None) -> str:
     text = plan.read_text(encoding="utf-8")
     headings = check_sections(text, plan.name)
+    if not any(h == PICK for _, h in headings) and not any(plan.parent.glob(PLANNED_BEFORE)):
+        _die(f"{plan.name} 没有「{PICK}」：每篇新帖子都先让人选一个方向，再写计划（issue 305）。"
+             "照 skills/builtin/xhs-reference-visual/references/photo-scene-picked-direction.md 做")
     if any(h == JUDGEMENT for _, h in headings) and not section_lines(plan, JUDGEMENT):
         _die(f"{plan.name}「{JUDGEMENT}」：这一段是空的。{LAYOUT_HINT}")
     check_heading_commas(text)
