@@ -260,6 +260,15 @@ def test_finding_24_the_letters_on_the_directions_page_are_not_the_cover_letters
     assert "封面" in line and "图集名" in line
 
 
+def test_on_nano_banana_3_a_failed_picture_is_not_redrawn_and_the_codex_redraw_line_stays():
+    """Issue 312: the owner's ruling of 2026-12-12 disables the automatic redraw on the Google engine only."""
+    page = (SKILL / "references" / "photo-scene-picked-direction.md").read_text(encoding="utf-8")
+    line = next((l for l in page.splitlines() if l.startswith("- 不合格，用同一条命令再画。")), "")
+    assert "重画两次还不过，就停下，把图和没过的那一条给用户看，不再画。" in line, line
+    for must in ("`IMG_PROVIDER=google`", "这一页说的重画都不做", "每张只画一次", "用户说重画哪张才重画哪张"):
+        assert must in line, (must, line)
+
+
 def test_each_cover_row_and_each_cover_are_set_beside_the_picked_sets_own_pictures():
     """Issue 310: the plan's cover rows and the drawn covers are compared with the picked set's pictures, not only with the plan."""
     page = (SKILL / "references" / "photo-scene-picked-direction.md").read_text(encoding="utf-8")
