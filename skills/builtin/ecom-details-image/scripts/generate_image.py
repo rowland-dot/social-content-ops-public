@@ -389,7 +389,7 @@ def _save_async_images(task_data: dict[str, Any], output_dir: Path, fmt: str) ->
 
 def run_codex(args: argparse.Namespace, prompt: str) -> None:
     if args.format != "png":
-        fail("Codex 订阅路线只产出 PNG，请去掉 --format 或用 --format png。")
+        fail(f"{codex_image.engine()['route']}只产出 PNG，请去掉 --format 或用 --format png。")
     try:
         codex_image.require_count(args.n)
         print(codex_image.progress_line(args.n), file=sys.stderr)

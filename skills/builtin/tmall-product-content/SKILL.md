@@ -6,7 +6,7 @@ layer: produce
 
 # 天猫商品内容（转化建议与改写，批准后做主图 + 商详页）
 
-**出图引擎（issue 306）**：本页出图步骤里写的“Codex”，指项目设置 `IMG_PROVIDER` 选定的那个订阅出图引擎（`IMG_PROVIDER=codex` 或 `IMG_PROVIDER=google`）；两个引擎的命令、检查和限制一样，不用付费 key，一套图不混用两个引擎。
+出图引擎由项目设置 `IMG_PROVIDER` 选定（`IMG_PROVIDER=codex` 或 `IMG_PROVIDER=google`）。引擎的名字和限制不写在本页：运行 `python skills/shared/scripts/ai_image.py check`，或看运行说明里的“出图引擎”一句。本页说“出图引擎”，指它；一套图只用一个引擎，不混用。
 
 为一款产品先出一份转化方案：一句话诊断、买家在哪里流失、按 P0/P1/P2 排好的修改（带可直接用的示例文案）、整页改写和新增内容块，合规只在最后留一张很短的“上线前合规提示”清单（只是提示，不拦截任何一句话）。负责人批准文字之后，才用真实包装叠图做 5 张主图和 790 宽的详情页。规格：`work/docs/specs/2026-10-25-tmall-product-content-spec.md`。
 
@@ -18,7 +18,7 @@ layer: produce
 ## 先记住的规则
 
 - 包装上印的字不检查：包装照必须是真品、没被改动，这一条照查；印在包装上的字不查、不报、不拿来缩放或藏起包装（负责人常设规则）。
-- 不付费：图只用 Codex 订阅；任何付费生成都不碰，更不会自己开。
+- 不付费：图只用项目设置选定的订阅出图引擎；任何付费生成都不碰，更不会自己开。
 - 客户的数字、价格、竞品截图和笔记只通过知识库的工具存取，不进本仓库；从 `brands/<brand>/INDEX.md` 读起。
 - 品牌资料读 Easel 的品牌设置指向的位置，不另存一份。
 - 做出来的页面只通过 Easel 改：负责人的意见送回 Easel 重做，不手改图、不手改文案。
@@ -103,7 +103,7 @@ python skills/builtin/tmall-product-content/scripts/tmall_note.py check <note> <
 
 ## HELD：图片工具和质量检查
 
-`skills/builtin/ai-image-gen`（出场景图）和 `skills/builtin/skill-quality-gate`（质量检查）搁置，直到 Easel 的 issue 94（质量检查会读包装上的字）和 issue 95（缺 Codex 设置时图片技能会改用付费生成）合并到 main。搁置状态记在 `references/held.json`，代码读它，缺失一律当作搁置。在那之前：这两个工具的实时步骤一律跳过，并如实告诉负责人；`tmall_scene.generate_scene` 会拒绝运行（`HeldError`）；不写质量检查结果。解除搁置只能改 `references/held.json`，且须负责人知情。2026-11-11：issue 94 和 95 都已确认在 main 上，负责人已知情，`references/held.json` 两项都已放行；上面的规矩只在以后重新搁置时适用。
+`skills/builtin/ai-image-gen`（出场景图）和 `skills/builtin/skill-quality-gate`（质量检查）搁置，直到 Easel 的 issue 94（质量检查会读包装上的字）和 issue 95（缺出图设置时图片技能会改用付费生成）合并到 main。搁置状态记在 `references/held.json`，代码读它，缺失一律当作搁置。在那之前：这两个工具的实时步骤一律跳过，并如实告诉负责人；`tmall_scene.generate_scene` 会拒绝运行（`HeldError`）；不写质量检查结果。解除搁置只能改 `references/held.json`，且须负责人知情。2026-11-11：issue 94 和 95 都已确认在 main 上，负责人已知情，`references/held.json` 两项都已放行；上面的规矩只在以后重新搁置时适用。
 
 ## 停止与错误
 

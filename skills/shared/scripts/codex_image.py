@@ -68,13 +68,59 @@ class PillowMissingError(CodexImageError):
     """要精确尺寸却没装 Pillow。调用方用自己的退出码报告安装提示。"""
 
 
-PROVIDERS = ("codex", "google")  # issue 306: the two subscription engines; IMG_PROVIDER picks one
+# issue 309: every fact about an engine that a person or Easel reads lives in this one table; nothing else
+# writes an engine's name, plan or limits. name = for people; via = the plan, as the progress line says it;
+# route = the engine's route in a count error; tool = the engine in an edit-limit or size error;
+# cost = what one picture costs the plan; seconds = time per picture; detail = the line `check` prints;
+# per_drawing = how many pictures one drawing may carry.
+ENGINES = {
+    "codex": {
+        "name": "Codex（ChatGPT 订阅）", "via": "Codex 订阅", "route": "Codex 订阅路线", "tool": "Codex",
+        "cost": "每张要几分钟、几万 token 额度", "seconds": "1~3 分钟",
+        "detail": "ChatGPT 订阅；不需要 IMG_API_KEY，不按次计费",
+        "per_drawing": f"每次出图商品图加风格参考共最多 {MAX_STYLED_IMAGES} 张（带帖子自己的图时不限），"
+                       f"另可加身份参考、底图（或起点图）各 {MAX_IDENTITY_IMAGES} 张，"
+                       f"状态参考、手参考各最多 {MAX_STATE_IMAGES} 张",
+    },
+    "google": {
+        "name": "Nano Banana 3（Google AI Pro 订阅）", "via": "Google AI Pro 订阅（Nano Banana 3）",
+        "route": "Google AI Pro 订阅路线（Nano Banana 3）", "tool": "Nano Banana 3",
+        "cost": "每张约 40 秒", "seconds": "40 秒",
+        "detail": "Google AI Pro 订阅，Nano Banana 3；不需要 key，不按次计费",
+        "per_drawing": f"每次出图最多带 {MAX_GOOGLE_IMAGES} 张图（多于这个数时风格参考图并排拼成一张；"
+                       f"拼完还多就不出图）",
+    },
+}
+PROVIDERS = tuple(ENGINES)  # issue 306: the two subscription engines; IMG_PROVIDER picks one
+
+
+def normalise(setting: str | None) -> str | None:
+    """IMG_PROVIDER 的值：codex 或 google；没设或别的值是 None。"""
+    value = (setting or "").strip().lower()
+    return value if value in PROVIDERS else None
 
 
 def provider() -> str | None:
-    """IMG_PROVIDER 的值：codex 或 google；没设或别的值是 None。"""
-    value = os.environ.get("IMG_PROVIDER", "").strip().lower()
-    return value if value in PROVIDERS else None
+    return normalise(os.environ.get("IMG_PROVIDER"))
+
+
+def engine(setting: str | None = ...) -> dict[str, str]:
+    """设置选定的引擎的那一行事实；没设时按 codex（出图命令在没设时本来就先停下，这只是给调用方一个默认）。
+    setting 不给就读环境变量，给了（包括 None）就用给的值。"""
+    return ENGINES[(provider() if setting is ... else normalise(setting)) or "codex"]
+
+
+def per_run_limit() -> str:
+    return f"一次最多出 {MAX_PER_RUN} 张"
+
+
+def instruction_sentence(setting: str | None) -> str:
+    """每轮告诉 Easel 的那一句（easel/harnesses/workspace.py 用）：读的是这一轮的设置，不读环境变量。"""
+    if normalise(setting) is None:
+        return ("出图引擎：项目设置里没有 IMG_PROVIDER，所以这次不出图；请用户在项目设置里加上 "
+                "IMG_PROVIDER=codex 或 IMG_PROVIDER=google，不要去找别的出图服务。")
+    return (f"出图引擎：{engine(setting)['name']}；{per_run_limit()}；{engine(setting)['per_drawing']}。"
+            "只用这一个引擎出图，同一套图不混用两个引擎；要确认运行 ai_image.py check。")
 
 
 def enabled() -> bool:
@@ -94,9 +140,8 @@ CODEX_ONLY_MESSAGE = (
 
 def progress_line(n: int) -> str:
     """出图开始前打到 stderr 的那一行；codex 路线的字一个都没变。"""
-    if provider() == "google":
-        return f"[google] 经 Google AI Pro 订阅（Nano Banana 3）出图，共 {n} 张（每张约 40 秒）..."
-    return f"[codex] 经 Codex 订阅出图，共 {n} 张（每张约 1~3 分钟）..."
+    facts = engine()
+    return f"[{provider() or 'codex'}] 经 {facts['via']}出图，共 {n} 张（每张约 {facts['seconds']}）..."
 
 
 def find_codex() -> str:
@@ -112,11 +157,16 @@ def codex_home() -> Path:
     return Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
 
 
+def _drawing_note() -> str:
+    """Google 路线的计数报错多带一句每次出图的张数上限；codex 路线的字一个都没变。"""
+    return f"{engine()['per_drawing']}。" if provider() == "google" else ""
+
+
 def require_count(n: int) -> None:
     if n < 1 or n > MAX_PER_RUN:
         raise CodexImageError(
-            f"Codex 订阅路线一次最多生成 {MAX_PER_RUN} 张（每张要几分钟、几万 token 额度），"
-            f"收到 {n}。请分批。")
+            f"{engine()['route']}一次最多生成 {MAX_PER_RUN} 张（{engine()['cost']}），"
+            f"收到 {n}。请分批。" + _drawing_note())
 
 
 def single_identity(paths: list[str] | None) -> str | None:
@@ -126,7 +176,7 @@ def single_identity(paths: list[str] | None) -> str | None:
     if len(paths) > MAX_IDENTITY_IMAGES:
         raise CodexImageError(
             f"身份参考图最多 {MAX_IDENTITY_IMAGES} 张，收到 {len(paths)} 张。"
-            f" Codex edit takes at most {MAX_IDENTITY_IMAGES} identity image.")
+            f" {engine()['tool']} edit takes at most {MAX_IDENTITY_IMAGES} identity image.")
     return paths[0]
 
 
@@ -137,7 +187,7 @@ def single_base(paths: list[str] | None) -> str | None:
     if len(paths) > MAX_BASE_IMAGES:
         raise CodexImageError(
             f"底图最多 {MAX_BASE_IMAGES} 张，收到 {len(paths)} 张。"
-            f" Codex edit takes at most {MAX_BASE_IMAGES} base image.")
+            f" {engine()['tool']} edit takes at most {MAX_BASE_IMAGES} base image.")
     return paths[0]
 
 
@@ -148,7 +198,7 @@ def single_start(paths: list[str] | None) -> str | None:
     if len(paths) > MAX_BASE_IMAGES:
         raise CodexImageError(
             f"起点图最多 {MAX_BASE_IMAGES} 张，收到 {len(paths)} 张。"
-            f" Codex edit takes at most {MAX_BASE_IMAGES} starting image.")
+            f" {engine()['tool']} edit takes at most {MAX_BASE_IMAGES} starting image.")
     return paths[0]
 
 
@@ -206,7 +256,7 @@ def fit_to_size(data: bytes, width: int, height: int) -> bytes:
         cover_h = max(height, round(got_h * scale))
         if (cover_w - width) / cover_w > MAX_CROP or (cover_h - height) / cover_h > MAX_CROP:
             raise CodexImageError(
-                f"Codex 返回的图是 {got_w}x{got_h}，和要求的 {width}x{height} 比例差太多，"
+                f"{engine()['tool']} 返回的图是 {got_w}x{got_h}，和要求的 {width}x{height} 比例差太多，"
                 f"硬裁会丢内容，没有保存。请重新生成，或把 --size 改成比例（如 9:16）。")
         if img.mode not in ("RGB", "RGBA", "L", "LA"):
             img = img.convert("RGBA")
@@ -224,7 +274,7 @@ def single_states(paths: list[str] | None) -> list[str]:
     if len(paths) > MAX_STATE_IMAGES:
         raise CodexImageError(
             f"状态参考图最多 {MAX_STATE_IMAGES} 张，收到 {len(paths)} 张。"
-            f" Codex edit takes at most {MAX_STATE_IMAGES} state images.")
+            f" {engine()['tool']} edit takes at most {MAX_STATE_IMAGES} state images.")
     return paths
 
 
@@ -234,7 +284,7 @@ def single_hands(paths: list[str] | None) -> list[str]:
     if len(paths) > MAX_HAND_IMAGES:
         raise CodexImageError(
             f"手参考图最多 {MAX_HAND_IMAGES} 张，收到 {len(paths)} 张。"
-            f" Codex edit takes at most {MAX_HAND_IMAGES} hand images.")
+            f" {engine()['tool']} edit takes at most {MAX_HAND_IMAGES} hand images.")
     return paths
 
 
@@ -602,7 +652,7 @@ def generate_png(prompt: str, *, images: list[str] | None = None, ratio: str | N
     if base and start:
         raise CodexImageError(
             "底图（--base-image）和起点图（--start-image）只能给一张，不能一起给。"
-            " Codex edit takes one starting or base image, not both.")
+            f" {engine()['tool']} edit takes one starting or base image, not both.")
     is_start, base = bool(start), base or start
     if posts and not images:
         style_only = True
@@ -613,7 +663,7 @@ def generate_png(prompt: str, *, images: list[str] | None = None, ratio: str | N
     if style_only and not posts and len(images) > MAX_STYLED_IMAGES - 1:
         raise CodexImageError(
             f"风格参考图最多 {MAX_STYLED_IMAGES - 1} 张，收到 {len(images)} 张。"
-            f" Codex edit takes at most {MAX_STYLED_IMAGES - 1} style images without a product image.")
+            f" {engine()['tool']} edit takes at most {MAX_STYLED_IMAGES - 1} style images without a product image.")
     states = single_states(states)
     if states and (style_only or not images):
         raise CodexImageError(
@@ -633,7 +683,7 @@ def generate_png(prompt: str, *, images: list[str] | None = None, ratio: str | N
             f"改图最多带 {MAX_STYLED_IMAGES} 张商品图和风格参考（1 张商品图 + 至多 2 张风格参考），"
             f"再加 1 张身份参考图共最多 {MAX_IMAGES_WITH_IDENTITY} 张，再加 1 张底图共最多 {MAX_IMAGES} 张，"
             f"收到 {len(images) + bool(identity) + bool(base)} 张。"
-            f" Codex edit takes at most {MAX_STYLED_IMAGES} product and style images, "
+            f" {engine()['tool']} edit takes at most {MAX_STYLED_IMAGES} product and style images, "
             f"at most {MAX_IMAGES_WITH_IDENTITY} with an identity image, "
             f"at most {MAX_IMAGES} with a base image as well.")
     # 底图紧跟商品图（审批卡的命令保持原来的文件顺序），风格参考在后，身份参考排最后。

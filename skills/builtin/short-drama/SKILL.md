@@ -126,7 +126,7 @@ progress.json           逐集/逐镜生成进度（控费、断点续跑）
 
 ### 4. 关键帧生成（只是 I2V 的首帧，不是成片）
 
-15. 用 **ai-image-gen** 按每镜 prompt 生成首帧图（**图生图并引用该镜 refs 的参考图**，保角色一致），落 `episodes/epNN/shots/`，路径写回 shots.json 的 `frame`。⚠️ 到此还只是**静态图**，下一步必须驱动成视频。 **首帧图出齐后再交负责人审批一次**（首帧图免费，走 Codex）：同一页，每镜换成它的首帧图，命令是 `python skills/shared/scripts/storyboard_page.py build --drama-episode episodes/epNN`（去掉 script-only 开关）；页面从 `episodes/epNN/shots/` 读 `frame` 里的文件名，缺首帧图或找不到文件时脚本会停下并点出第几镜。
+15. 用 **ai-image-gen** 按每镜 prompt 生成首帧图（**图生图并引用该镜 refs 的参考图**，保角色一致），落 `episodes/epNN/shots/`，路径写回 shots.json 的 `frame`。⚠️ 到此还只是**静态图**，下一步必须驱动成视频。 **首帧图出齐后再交负责人审批一次**（首帧图免费，走项目设置选定的出图引擎）：同一页，每镜换成它的首帧图，命令是 `python skills/shared/scripts/storyboard_page.py build --drama-episode episodes/epNN`（去掉 script-only 开关）；页面从 `episodes/epNN/shots/` 读 `frame` 里的文件名，缺首帧图或找不到文件时脚本会停下并点出第几镜。
 
 ### 5. 逐镜生视频（I2V，**铁律①：每镜必做，绝不跳过**）
 

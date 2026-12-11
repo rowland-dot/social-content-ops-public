@@ -43,9 +43,9 @@ for must in ("两张以上", "背景相同不算重复", "`## 如实`"):
     if must not in set_page:
         sys.exit(f"missing in photo-scene-set-page.md: {must}")
 
-# Issue 296: the drawing page says only Codex changes a Codex picture (the fuller case is in tests/test_photo_scene_set_rules.py).
+# Issue 296 (worded engine-neutral, issue 309): the drawing page says only the engine that drew a picture changes it (the fuller case is in tests/test_photo_scene_set_rules.py).
 drawing = (REFS / "photo-scene-drawing.md").read_text(encoding="utf-8")
-for must in ("只有 Codex 能改", "Codex 重画", "issue 296"):
+for must in ("只有画它的那个引擎能改", "让它重画", "issue 296"):
     if must not in drawing:
         sys.exit(f"missing in photo-scene-drawing.md: {must}")
 

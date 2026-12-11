@@ -6,7 +6,7 @@ layer: produce
 
 # 小红书参考视觉（照片场景帖）
 
-> **出图引擎（issue 306）**：本页出图步骤里写的“Codex”，指项目设置 `IMG_PROVIDER` 选定的那个订阅出图引擎（`IMG_PROVIDER=codex` 或 `IMG_PROVIDER=google`）；两个引擎的命令、检查和限制一样，不用付费 key，一套图不混用两个引擎。
+> 出图引擎由项目设置 `IMG_PROVIDER` 选定（`IMG_PROVIDER=codex` 或 `IMG_PROVIDER=google`）。引擎的名字和限制不写在本页：运行 `python skills/shared/scripts/ai_image.py check`，或看运行说明里的“出图引擎”一句。本页说“出图引擎”，指它；一套图只用一个引擎，不混用。
 
 ## 只在两种情况下启动
 
@@ -28,7 +28,7 @@ layer: produce
 | 4 四个封面：给人选、选定之后 | [photo-scene-cover-versions.md](references/photo-scene-cover-versions.md) |
 | 5 选字体和样式 | [photo-scene-lettering-picks.md](references/photo-scene-lettering-picks.md) |
 | 6 正文和设字 | [photo-scene-body-text.md](references/photo-scene-body-text.md) |
-| 手绘字、改 Codex 画的图、Codex 拒绝了；2026-12-12 以前已建过计划页的帖子，每次写提示词、出图 | [photo-scene-drawing.md](references/photo-scene-drawing.md) |
+| 手绘字、改出图引擎画的图、出图引擎拒绝了；2026-12-12 以前已建过计划页的帖子，每次写提示词、出图 | [photo-scene-drawing.md](references/photo-scene-drawing.md) |
 | 画里有手、手臂、腿、人或家具：写提示词前，画完检查时 | [photo-scene-hand-body-wording.md](references/photo-scene-hand-body-wording.md) |
 | 整个人入画：写计划、写提示词、检查时 | [photo-scene-people.md](references/photo-scene-people.md) |
 | 每张图画完 | [photo-scene-check-order.md](references/photo-scene-check-order.md) |
@@ -43,7 +43,7 @@ layer: produce
 2. **内容从真实帖子里学，从不凭空编。** 没有这篇帖子自己的主题研究，不写计划，不画图（issue 82）。
 3. **批准只来自用户自己的回复。** 沉默、没有反对、猜他会同意，都不算；Easel 自己判断合格也不算批准（issue 111）。
 4. **停下的地方：** 选方向、计划页、四个封面、字体、样式、整套页，各交给用户后停下，等他的回复。封面没选定，不画别的卡；字体和样式没选定，图上不加字（issue 160）。
-5. **出图只走 Codex 订阅**（`.env` 里 `IMG_PROVIDER=codex`），不用 API key 和按次计费的路线。它耗负责人的 ChatGPT 额度，一次只出一张。
+5. **出图只用项目设置选定的订阅出图引擎**（`.env` 里 `IMG_PROVIDER=codex` 或 `IMG_PROVIDER=google`），不用 API key 和按次计费的路线。它耗负责人的订阅额度，一次只出一张。
 6. **规则按这张卡画什么来分，不按品牌名分。** 只对一个账号成立的规则，写在那个账号的创作指南里（issue 125）。
 7. **资料包里的文件不改、不补、不重排。** 只有 `hand-references/` 是 Easel 加的（issue 201）。
 8. **帖子运行期间，Easel 不改自己的代码、测试和技能文字。** 规则不够、脚本报错、检查有问题，就停下报告（issue 143）。

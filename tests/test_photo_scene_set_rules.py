@@ -142,10 +142,10 @@ def test_issue_293_the_set_check_compares_the_objects_picture_by_picture_and_the
     assert "内容会话需要改角度或场景。" in refs["photo-scene-approvals.md"]  # issue 270: the content session changes it
 
 
-def test_issue_296_the_drawing_page_says_only_codex_changes_a_codex_picture_and_keeps_viewing_judging_and_typed_lettering():
+def test_issue_296_the_drawing_page_says_only_the_engine_that_drew_a_picture_changes_it_and_keeps_viewing_judging_and_typed_lettering():
     drawing = pages()["photo-scene-drawing.md"]
     line = next(l for l in drawing.splitlines() if "issue 296" in l)
-    for must in ("只有 Codex 能改", "Codex 重画", "抠", "贴", "补", "模糊", "改色", "Easel 和各个会话都一样",
+    for must in ("只有画它的那个引擎能改", "让它重画", "一套图不混用两个引擎", "抠", "贴", "补", "模糊", "改色", "Easel 和各个会话都一样",
                  "看图", "评判", "打字的字", "照旧"):
         assert must in line, must
     # near the top: read before the first command block, so before any picture is made

@@ -1,12 +1,12 @@
 # 文章配图：搜索、版权检查与处理
 
-> **出图引擎（issue 306）**：本页出图步骤里写的“Codex”，指项目设置 `IMG_PROVIDER` 选定的那个订阅出图引擎（`IMG_PROVIDER=codex` 或 `IMG_PROVIDER=google`）；两个引擎的命令、检查和限制一样，不用付费 key，一套图不混用两个引擎。
+> 出图引擎由项目设置 `IMG_PROVIDER` 选定（`IMG_PROVIDER=codex` 或 `IMG_PROVIDER=google`）。引擎的名字和限制不写在本页：运行 `python skills/shared/scripts/ai_image.py check`，或看运行说明里的“出图引擎”一句。本页说“出图引擎”，指它；一套图只用一个引擎，不混用。
 
 配图遵循**零水印上线**原则：每张图在写入 Markdown 前必须目视检查，高风险图片必须处理后才能使用。
 
 ## 安全图源优先级（从低风险到高风险）
 
-1. **AI 生成**（只走 Codex 订阅：`skills/shared/scripts/ai_image.py`，见 `ai-image-gen`；项目设置里要有 `IMG_PROVIDER=codex`）—— 零版权风险，概念图 / 装饰图首选
+1. **AI 生成**（只用项目设置选定的订阅出图引擎：`skills/shared/scripts/ai_image.py`，见 `ai-image-gen`；项目设置里要设 `IMG_PROVIDER`，`IMG_PROVIDER=codex` 或 `IMG_PROVIDER=google`）—— 零版权风险，概念图 / 装饰图首选
 2. **Unsplash**（`images.unsplash.com`）—— Unsplash License，免费商用，无需署名
 3. **Pexels**（`images.pexels.com`）—— 免费商用，无需署名
 4. **Pixabay**（`pixabay.com`）—— CC0，免费商用
@@ -79,7 +79,7 @@ print(f'裁剪完成：{w}x{h} → {w}x{h-40}')
 
 ### 方法二：AI 生图替换（水印无法去除时）
 
-用 `ai-image-gen` 的脚本（`skills/shared/scripts/ai_image.py text2img`，只走 Codex 订阅）出图。项目设置缺 `IMG_PROVIDER=codex` 时脚本会停下并说明：只告诉用户缺这一项，不要换别的出图服务，这张图改用上面的免费图库图源或裁剪方案。提示词写作要点：
+用 `ai-image-gen` 的脚本（`skills/shared/scripts/ai_image.py text2img`，只用项目设置选定的订阅出图引擎）出图。项目设置缺 `IMG_PROVIDER`（`IMG_PROVIDER=codex` 或 `IMG_PROVIDER=google`）时脚本会停下并说明：只告诉用户缺这一项，不要换别的出图服务，这张图改用上面的免费图库图源或裁剪方案。提示词写作要点：
 
 - 具体描述场景而非抽象概念
 - 加风格词：`minimalist`、`clean`、`professional`、`flat design`

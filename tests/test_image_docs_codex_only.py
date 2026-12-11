@@ -37,8 +37,9 @@ def test_the_guide_names_no_paid_route_and_no_other_image_service(path):
 
 
 @pytest.mark.parametrize("path", [AI_IMAGE_GEN, ECOM, SOURCING], ids=lambda p: p.parent.name + "/" + p.name)
-def test_the_guide_names_the_codex_setting(path):
-    assert "IMG_PROVIDER=codex" in path.read_text(encoding="utf-8")
+def test_the_guide_names_the_setting_with_both_values(path):
+    text = path.read_text(encoding="utf-8")
+    assert "IMG_PROVIDER=codex" in text and "IMG_PROVIDER=google" in text
 
 
 def test_the_sourcing_guide_keeps_the_stock_photo_sources_and_the_watermark_steps():
@@ -58,15 +59,15 @@ def test_the_skills_own_codex_route_document_check_still_passes(skill):
     assert r.returncode == 0, r.stdout + r.stderr
 
 
-# issue 306: the project now has two subscription engines, picked by IMG_PROVIDER. Every page that tells an agent
-# how to make a picture says once that "Codex" in its picture steps means the engine the setting picks.
-ENGINE_LINE = "出图引擎（issue 306）"
+# issue 309: the project has two subscription engines, picked by IMG_PROVIDER. Every page that tells an agent how to
+# make a picture says once that the picture engine comes from the setting and where its name and limits are read.
+ENGINE_LINE = "出图引擎由项目设置 `IMG_PROVIDER` 选定"
 
 
 @pytest.mark.parametrize("path", [AI_IMAGE_GEN, ECOM, SOURCING, TMALL, REFERENCE_VISUAL],
                          ids=lambda p: p.parent.name + "/" + p.name)
-def test_the_page_says_codex_in_its_picture_steps_means_the_engine_the_setting_picks(path):
+def test_the_page_says_the_picture_engine_comes_from_the_setting(path):
     text = path.read_text(encoding="utf-8")
     assert ENGINE_LINE in text, f"{path.relative_to(REPO)} has no engine line"
     line = next(l for l in text.splitlines() if ENGINE_LINE in l)
-    assert "IMG_PROVIDER=codex" in line and "IMG_PROVIDER=google" in line, line
+    assert "IMG_PROVIDER=codex" in line and "IMG_PROVIDER=google" in line and "ai_image.py check" in line, line

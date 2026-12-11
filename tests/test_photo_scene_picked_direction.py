@@ -130,7 +130,7 @@ def test_a_new_plan_without_a_pick_stops_and_one_whose_plan_page_already_exists_
 def test_every_new_post_takes_the_page_and_it_names_both_commands():
     page = (SKILL / "references" / "photo-scene-picked-direction.md").read_text(encoding="utf-8")
     skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-    for must in ("每篇新帖子都走这一页", "plan_page.py directions", "draw_card.py", "从不传给 Codex",
+    for must in ("每篇新帖子都走这一页", "plan_page.py directions", "draw_card.py", "从不传给出图引擎",
                  "商品的状态", "日常东西像真的", "每张卡同一样东西"):
         assert must in page, must
     assert "试用" not in page + skill

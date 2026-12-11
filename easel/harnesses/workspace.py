@@ -4,10 +4,11 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from easel.outputs_folder import outputs_dir
+from easel.outputs_folder import outputs_dir  # also puts skills/shared/scripts on sys.path
 from easel.persona import run_profile_folder
 
 from .base import HarnessError, RunRequest
+from codex_image import instruction_sentence  # noqa: E402  issue 309: the one table of engine facts
 
 
 def workspace_documents(root: Path) -> list[Path]:
@@ -50,6 +51,7 @@ def harness_instructions(request: RunRequest) -> str:
         f"账号画像位于 {root / 'profiles'}；直接使用该实际路径，"
         "easel-profiles/ 仅在另有工作区链接时可用，不是项目根中的必需目录。"
         f"{_mapped_profiles(request)}"
+        f"{instruction_sentence(request.env.get('IMG_PROVIDER'))}"
         "遵循用户选择的画像和每轮技能提醒。配置检查只使用项目 .env 的脱敏结果，不回显凭证。"
         "公开发布、修改账号状态和其它不可逆操作必须先取得明确同意。"
         "不要泄露凭证、私有配置或内部地址。额外工具权限必须由用户确认，不得绕过权限限制。"

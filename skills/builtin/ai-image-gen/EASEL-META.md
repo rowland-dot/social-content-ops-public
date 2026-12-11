@@ -5,13 +5,13 @@
 | **SKILL 名称** | ai-image-gen |
 | **所属层** | produce |
 | **来源** | Easel 自研 |
-| **参考** | 上游 Easel 的同名技能；本项目只保留 Codex 订阅路线（issue 95） |
-| **功能描述** | 通用 AI 生图：文生图 / 图生图（图像编辑）/ 图像变体，只走 Codex（ChatGPT 订阅） |
+| **参考** | 上游 Easel 的同名技能；本项目只保留订阅出图路线（issue 95），出图引擎由项目设置选定（issue 309） |
+| **功能描述** | 通用 AI 生图：文生图 / 图生图（图像编辑）/ 图像变体，只用项目设置选定的订阅出图引擎 |
 | **核心脚本** | `skills/shared/scripts/ai_image.py`（纯标准库 urllib/http，无第三方依赖） |
 | **子命令** | text2img / img2img / variations / check |
-| **配置** | `.env` 一项：`IMG_PROVIDER=codex`（不需要 key） |
+| **配置** | `.env` 一项：`IMG_PROVIDER=codex` 或 `IMG_PROVIDER=google`（不需要 key） |
 | **profile_aware** | true |
-| **自包含** | 需要本机 Codex CLI 并已用 ChatGPT 账号登录 |
+| **自包含** | 需要设置选定的出图引擎的本机命令行工具，并已登录它的订阅账号 |
 
 > 创建时间: 2026-07-23
 > 用途: 补齐 produce 层通用 AI 生图能力（区别于电商专用 ecom-details-image 与 HTML 渲染类 card-*）

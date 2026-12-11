@@ -560,7 +560,7 @@ def _codex_generate(args: argparse.Namespace, prompt: str, image: str | list[str
     images = [image] if isinstance(image, str) else list(image or [])
     suffix = Path(args.output).suffix.lower()
     if args.format != "png" or suffix not in ("", ".png"):
-        fail("Codex 订阅路线只产出 PNG，请用 --format png 且输出文件名用 .png。")
+        fail(f"{codex_image.engine()['route']}只产出 PNG，请用 --format png 且输出文件名用 .png。")
     # 只有调用方明确写了像素尺寸（--size 1080x1920）才保证交付精确尺寸；没写 --size 或写的是
     # 比例（9:16）就保持老行为：存 Codex 给的原图，一个字节不改。
     target = codex_image.pixel_size(args.size) if getattr(args, "size_given", False) else None
@@ -586,7 +586,7 @@ def _codex_generate(args: argparse.Namespace, prompt: str, image: str | list[str
         print(codex_image.progress_line(args.n), file=sys.stderr)
         for rank, ref in enumerate(posts, 1):  # 提示词文件照这几行写下每张图的名次和指导
             said = f" 团队的原话：{ref['team_words']}" if ref["team_words"] else ""
-            print(f"[codex] 帖子参考图 {rank}（{ref['label']}）：{ref['path']} —— {ref['line']}{said}",
+            print(f"[{codex_image.provider()}] 帖子参考图 {rank}（{ref['label']}）：{ref['path']} —— {ref['line']}{said}",
                   file=sys.stderr)
         blobs = [codex_image.generate_png(prompt, images=images or None, ratio=ratio,
                                           identity=identity, base=base, style_only=style_only,
@@ -671,7 +671,7 @@ def cmd_img2img(args: argparse.Namespace) -> None:
              "其它路线不收，也不会悄悄丢掉它。The hand image needs the Codex route.")
     if codex_image.enabled():
         if args.mask:
-            fail("Codex 订阅路线不支持 --mask 局部编辑。")
+            fail(f"{codex_image.engine()['route']}不支持 --mask 局部编辑。")
         # 一张或多张：第 1 张是商品，其余是风格参考；只给 --identity-image 就是不带商品的人物卡
         if args.style_image:  # issue 108：真实包装图层的场景卡，没有商品图
             return _codex_generate(args, prompt, args.style_image, style_only=True)
@@ -852,10 +852,10 @@ def cmd_check(args: argparse.Namespace) -> None:
     if codex_image.enabled():
         ok, detail = codex_image.check()
         print("=== ai-image 配置检查（离线，不发起任何请求）===")
-        if codex_image.provider() == "google":
-            print("  provider = google（Google AI Pro 订阅，Nano Banana 3；不需要 key，不按次计费）")
-        else:
-            print("  provider = codex（ChatGPT 订阅；不需要 IMG_API_KEY，不按次计费）")
+        facts = codex_image.engine()
+        print(f"  provider = {codex_image.provider()}（{facts['detail']}）")
+        print(f"  出图引擎：{facts['name']}")
+        print(f"  限制：{codex_image.per_run_limit()}；{facts['per_drawing']}；同一套图不混用两个引擎")
         print(f"  {'[已就绪]' if ok else '[缺失]'} {detail}")
         raise SystemExit(0 if ok else 2)
     print("=== ai-image 配置检查（离线，不发起任何请求）===")
@@ -919,8 +919,8 @@ def _add_common_output(sp: argparse.ArgumentParser) -> None:
     sp.add_argument("--n", type=int, default=1, help="生成数量，默认 1。")
     sp.add_argument("--size", default=None,
                     help=f"尺寸。同步用像素（1024x1024 等），异步用比例（1:1、16:9 等）。默认 {DEFAULT_SIZE}。"
-                         "Codex 路线：明确写像素尺寸（如 1080x1920）才会缩放、裁边成刚好这个尺寸"
-                         "（需要 Pillow）；不写或写比例则存 Codex 原图。")
+                         "订阅出图路线：明确写像素尺寸（如 1080x1920）才会缩放、裁边成刚好这个尺寸"
+                         "（需要 Pillow）；不写或写比例则存引擎的原图。")
     sp.add_argument("--mode", choices=("sync", "async"),
                     help="API 模式。默认按 base_url 自动检测（含 apimart → async）。")
     sp.add_argument("--resolution", default="2k", choices=VALID_RESOLUTIONS,
@@ -930,10 +930,10 @@ def _add_common_output(sp: argparse.ArgumentParser) -> None:
     sp.add_argument("--poll-interval", type=int, default=5, help="异步轮询间隔秒，默认 5。")
     sp.add_argument("--timeout", type=int, default=180, help="异步轮询超时秒，默认 180。")
     sp.add_argument("--post-image", action="append", default=[], metavar="PATH::GUIDANCE",
-                    help="issue 225（仅 Codex 订阅路线）：这篇帖子收集的一张图（研究图集，或团队发来存在 "
+                    help="issue 225（仅订阅出图路线）：这篇帖子收集的一张图（研究图集，或团队发来存在 "
                          "photo-scene/assets/ref-* 的图），写成 路径::这张图取什么、不取什么的一句话。传哪几张"
                          "由这张卡的计划定，不必传全；没有指导的图，和输出在帖子文件夹里却没有研究图，"
-                         "都在启动 Codex 之前拒绝；顺序由脚本排："
+                         "都在启动出图引擎之前拒绝；顺序由脚本排："
                          "团队的图最先，其次 --lead-research，其余作支撑。团队图旁边的 <文件名>.team-words.txt "
                          "里是团队的原话，会写进这张图的说明。")
     sp.add_argument("--lead-research", help="这张卡的计划最倚重的那张研究图（--post-image 里的一张的路径）。")
@@ -956,33 +956,33 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p_i2i = sub.add_parser("img2img", help="图生图/图像编辑：--prompt + --image → 新图")
     p_i2i.add_argument("--prompt", required=True, help="编辑/改图指令 Prompt。")
     p_i2i.add_argument("--image", action="append", default=[],
-                       help="输入图片路径。Codex 订阅路线可重复给：第 1 张是商品图（原样保留），"
+                       help="输入图片路径。订阅出图路线可重复给：第 1 张是商品图（原样保留），"
                             "其余至多 2 张是风格参考（只借光线、场景、构图、字体风格，不带它的商品、"
                             "人物、手、文字）。品牌自己的模特图不走这里，用 --identity-image。--image 和 --identity-image "
                             "至少给一个。")
     p_i2i.add_argument("--style-image", action="append", default=[],
-                       help="风格参考（仅 Codex 订阅路线；至多 2 张；不能和 --image 一起给）：没有商品图时，"
+                       help="风格参考（仅订阅出图路线；至多 2 张；不能和 --image 一起给）：没有商品图时，"
                             "只借光线、场景、构图、字体风格，不带它的商品、人物、手、文字；提示词写明不画商品和包装。")
     p_i2i.add_argument("--identity-image", action="append",
-                       help="品牌自己的模特图（身份参考，仅 Codex 订阅路线；至多 1 张）：保持是同一个人，"
+                       help="品牌自己的模特图（身份参考，仅订阅出图路线；至多 1 张）：保持是同一个人，"
                             "姿势、角度、服装按提示词重画。不算风格参考，也不是多一张 --image。"
                             "也可以单独给 --identity-image（不给 --image）画不带包装的人物卡：不画商品和包装，"
                             "除非提示词描述了它们。")
     p_i2i.add_argument("--base-image", action="append",
-                       help="已批准的卡（底图，仅 Codex 订阅路线；至多 1 张，要和 --image 的商品图一起给）："
+                       help="已批准的卡（底图，仅订阅出图路线；至多 1 张，要和 --image 的商品图一起给）："
                             "紧跟在商品图后面，画面（手、背景、道具、构图、色调）原样保留，只改提示词点名的地方。"
                             "不是风格参考，不算 --image，由调用方明确写出，不看图的顺序。")
     p_i2i.add_argument("--start-image", action="append",
-                       help="起点图（issue 301，仅 Codex 订阅路线；至多 1 张，要和 --image 的商品图一起给，不和 --base-image 一起给）："
+                       help="起点图（issue 301，仅订阅出图路线；至多 1 张，要和 --image 的商品图一起给，不和 --base-image 一起给）："
                             "后面的卡要出现封面的地方或已经画过的东西时，传封面，或第一张拍到它并已过检查的卡；"
                             "过了检查即可，不要求批准。紧跟在商品图后面当第 2 张，提示词写明只保留它的地方和东西，"
                             "机位和主体按提示词画（不保留构图）。写实路线只收这条路线在这篇帖子里画出的原图。")
     p_i2i.add_argument("--state-image", action="append", default=[],
-                       help="商品状态的真实图（仅 Codex 订阅路线；至多 2 张；要和 --image 的商品图一起给）：这个品牌"
+                       help="商品状态的真实图（仅订阅出图路线；至多 2 张；要和 --image 的商品图一起给）：这个品牌"
                             "自己商品的粉末、打开的包装、冲好的饮品的真实样子，只借颜色、质地、清澈度、包装里面的样子，"
                             "不借它的场景、道具、人物、手、文字。排在风格参考后面、身份参考前面。")
     p_i2i.add_argument("--hand-image", action="append", default=[],
-                       help="手参考图（仅 Codex 订阅路线；至多 2 张；要和 --image 的商品图一起给）：团队发来的手的照片，"
+                       help="手参考图（仅订阅出图路线；至多 2 张；要和 --image 的商品图一起给）：团队发来的手的照片，"
                             "只借手和指甲的样子（肤色和光滑度、手和手指多细、指甲的形状、颜色和装饰），不借它的姿势、握法、"
                             "场景、光、道具、背景、人。排在状态参考后面、身份参考前面。")
     p_i2i.add_argument("--mask", help="可选遮罩图（仅 OpenAI 同步 /images/edits 局部编辑用）。")
@@ -991,7 +991,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
     for p in (p_t2i, p_i2i):
         p.add_argument("--route", choices=("staged", "realistic"), default="staged",
-                       help="照片场景帖的路线（issue 280，仅 Codex 订阅路线）。staged：摆拍，现在的画法。realistic：写实，"
+                       help="照片场景帖的路线（issue 280，仅订阅出图路线）。staged：摆拍，现在的画法。realistic：写实，"
                             f"只带一张商品照，请求至多 {codex_image.MAX_REALISTIC_CHARS} 个字符，脚本补 "
                             f"“{codex_image.REALISTIC_TAIL}”；带别的参考图就拒绝；没有商品的卡不给 --image，脚本再补 "
                             f"“{codex_image.REALISTIC_NO_PRODUCT}”；--identity-image 只收这条路线在这篇帖子里画出的图。")

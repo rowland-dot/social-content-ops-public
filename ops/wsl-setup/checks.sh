@@ -392,7 +392,7 @@ EOF
   else fail "the skill's own setup check (video_pipeline.py doctor) fails"; fi
 }
 
-# --- Codex inside Linux (Easel's image and voice routes run on the owner's ChatGPT login through it) ------------
+# --- Codex inside Linux (Easel's voice route, and its picture route when IMG_PROVIDER=codex, run on the owner's ChatGPT login through it) ------------
 # The Windows copy of Codex is reachable from WSL but fails there, so one under the Windows mount does not count.
 linux_codex_ok() {
   local p

@@ -1,8 +1,8 @@
 # 每次写提示词、出图（摆拍路线）
 
-**选方向的帖子（2026-12-12 起的每一篇）照 [photo-scene-picked-direction.md](photo-scene-picked-direction.md) 出图，这一页只用三样：只有 Codex 能改它画的图、手绘字怎么写、Codex 拒绝了怎么办。**
+**选方向的帖子（2026-12-12 起的每一篇）照 [photo-scene-picked-direction.md](photo-scene-picked-direction.md) 出图，这一页只用三样：只有画它的那个引擎能改它画的图、手绘字怎么写、出图引擎拒绝了怎么办。**
 
-**Codex 画的图只有 Codex 能改：要改，让 Codex 重画。从不用代码抠、贴、补、模糊或改色，Easel 和各个会话都一样。看图、评判和打字的字照旧（issue 296）。**
+**出图引擎画的图只有画它的那个引擎能改：要改，让它重画；一套图不混用两个引擎。从不用代码抠、贴、补、模糊或改色，Easel 和各个会话都一样。看图、评判和打字的字照旧（issue 296）。**
 
 写实路线的图只用 `--route realistic`，写法在 [photo-scene-cover-versions.md](photo-scene-cover-versions.md)；这一页要写进提示词的、要多带的参考图，只管摆拍（issue 280）。画里有手、手臂、腿或人，先读 [photo-scene-hand-body-wording.md](photo-scene-hand-body-wording.md)。
 
@@ -14,7 +14,7 @@ python skills/shared/scripts/ai_image.py img2img --prompt "…" --image <画像�
 ```
 
 - **每一次尝试一个新文件（issue 162）：** 放 `images/tries/`，名字带卡和第几次（`card-3-try2.png`、`cover-A-try1.png`），从不输出到最终文件。过了全部检查，才复制成 `images/card-<卡>.png` 或 `cover-<字母>.png`，而且这个名字还不存在。自己写的小工具也这样，输出已存在就拒绝。
-- **传哪几张收集的图，由这张卡的计划定（issue 302，替换 issue 225）：** 这张卡借的那套研究图（`--lead-research`），加这一行文字点名的团队图（`assets/ref-*`），每张一个 `--post-image`，各带一句「取什么、不取什么」，从这张卡的计划里来；计划没点名的不传。图没有指导，或帖子里没有研究图（issue 236），脚本拒绝。改已批准的卡也只传它的计划点名的图。Codex 丢图或拒绝就停下报告，不自己挑。
+- **传哪几张收集的图，由这张卡的计划定（issue 302，替换 issue 225）：** 这张卡借的那套研究图（`--lead-research`），加这一行文字点名的团队图（`assets/ref-*`），每张一个 `--post-image`，各带一句「取什么、不取什么」，从这张卡的计划里来；计划没点名的不传。图没有指导，或帖子里没有研究图（issue 236），脚本拒绝。改已批准的卡也只传它的计划点名的图。出图引擎丢图或拒绝就停下报告，不自己挑。
 - 封面以外摆拍的卡，都传选定的封面当字体和风格参考；封面已当起点图传了的，不再当风格参考传（issue 301）。
 - 商品、包装、Logo 只用 `<画像目录>/assets/products/` 里的真实素材。
 - 团队发来的参考：照它的版面、图片风格和字的样式，不照内容（issue 156）。
@@ -29,9 +29,9 @@ python skills/shared/scripts/ai_image.py img2img --prompt "…" --image <画像�
 | 要改的已批准的卡（issue 115），或包装重出两次仍不对时的另一张图（[photo-scene-approvals.md](photo-scene-approvals.md)），1 张 | `--base-image` |
 | 这张卡要出现封面的地方或已画过的东西（issue 301）：传哪张见 approvals 那页的“起点图”。不要求批准，不是这张卡自己的旧版本，1 张，不和 `--base-image` 一起给 | `--start-image`，紧跟商品图 |
 
-- 有起点图的卡，提示词写这张卡的新机位和新主体，不写“其余不变”；Codex 被告知保留它的地方和东西，机位和主体照提示词画（issue 301）。
+- 有起点图的卡，提示词写这张卡的新机位和新主体，不写“其余不变”；出图引擎被告知保留它的地方和东西，机位和主体照提示词画（issue 301）。
 
-- 对比页和任何拼在一起的图从不传给 Codex（issue 103）。
+- 对比页和任何拼在一起的图从不传给出图引擎（issue 103）。
 
 ## 提示词文件：两部分，次序不变（issue 112）
 
@@ -45,7 +45,7 @@ python skills/shared/scripts/ai_image.py img2img --prompt "…" --image <画像�
 - 有包装的卡写明镜头高度：包装、表面、道具、背景同一个高度（issue 203）。平视的写明：桌面只是一条浅带，道具从侧面看。光只有一个来源，看起来可信；对焦在重要的物、人或景上（issue 125）。
 - 人：摄影说明五样。再写不摆拍的一刻、看得出来源的主光、没修过的真实皮肤（肤色有深浅，高光只在凸处）、东西落在台面有接触阴影、人坐在什么上或被谁托着（issue 117、156）。只有手的卡不写皮肤和握法（issue 148）。
 - 不为显得真实而要颗粒、噪点、色散、固定镜头、失焦，也不加粗毛孔、不加雀斑或皱纹（issue 117）。
-- Codex 画的每个元素的颜色（名字加十六进制值，只用颜色表里的，issue 85）。这张卡的图标（描述、意思、位置），写明不画清单外的符号（issue 86）。每个表情：哪个、在哪里、Apple iOS 样式（easel-setup-gaps issue 100）。
+- 出图引擎画的每个元素的颜色（名字加十六进制值，只用颜色表里的，issue 85）。这张卡的图标（描述、意思、位置），写明不画清单外的符号（issue 86）。每个表情：哪个、在哪里、Apple iOS 样式（easel-setup-gaps issue 100）。
 - 字：打字字的地方留空，写明那里不要字。手绘字写特征、档位和借用句，照计划原样抄，只写在标题块；正文另写一段正文样式；带商品名的写明换行不拆开（issue 81、113、126、156）。不写没说字体的字，也不要系统默认字体、Arial 或朴素白方框。
 - 主体、手绘字、涂鸦、留字的地方都在 5% 边距里（issue 104）。
 - 失败过的图：一句改正，先修最高一级的毛病；低一级的毛病记在提示词文件里，重出后再查（issue 100）。
@@ -57,6 +57,6 @@ python skills/shared/scripts/ai_image.py img2img --prompt "…" --image <画像�
 1. 对着版面计划查一遍：字漏没漏、归组、位置。
 2. 跑 `python3 skills/builtin/xhs-reference-visual/scripts/prompt_check.py <提示词文件>`，退出码 0 才发。
 
-## Codex 拒绝了姿势（issue 110）
+## 出图引擎拒绝了姿势（issue 110）
 
 报错里有它的最后一句话。是安全策略拒的，换一个姿势：同一件小事、同样的互动和动作量，不去掉人物。被拒的原话和新姿势写进提示词文件，交付时说明。
