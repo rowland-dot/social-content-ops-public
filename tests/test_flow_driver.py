@@ -115,12 +115,13 @@ class FakePage:
                 self.tiles, self.pending = self.tiles + 1, False
         return self.tiles
 
-    def open_tile_menu(self):
-        self.act("open_tile_menu")
-
-    def download_full(self):
-        self.act("download_full")
+    def download_full(self):  # a fetch of the picture's address, not a click on Flow's page
+        self.events.append(("fetch", "download_full"))
         return PICTURE
+
+    @property
+    def fetched(self):
+        return ("fetch", "download_full") in self.events
 
 
 def world(tmp_path, **page_args):
@@ -166,10 +167,23 @@ def test_every_ui_action_follows_a_pause_drawn_from_12_to_28_seconds(tmp_path):
 def test_one_prompt_is_typed_once_and_the_order_is_attach_type_start_then_save(tmp_path):
     w = world(tmp_path)
     w.run(job_with("1-product.png", "2-style.png"))
-    assert w.actions() == ["open_account_panel", "close_account_panel", "clear_prompt", "attach", "type_prompt",
-                           "start_generation",
-                           "open_tile_menu", "download_full", "open_account_panel", "close_account_panel"]
+    assert w.actions() == ["clear_prompt", "attach", "type_prompt", "start_generation"]
+    assert w.page.fetched
     assert len(w.page.typed) == 1 and w.page.typed[0].startswith("With Nano Banana 3, generate exactly one image")
+
+
+def test_the_picture_is_saved_as_soon_as_flow_shows_it_with_no_pause(tmp_path):
+    w = world(tmp_path)
+    w.run()
+    after_start = w.events[w.events.index(("action", "start_generation")) + 1:]
+    assert ("pause", 28) not in after_start and after_start[-1] == ("fetch", "download_full"), after_start
+
+
+def test_a_picture_never_opens_the_account_panel_because_pictures_cost_no_credits(tmp_path):
+    w = world(tmp_path)
+    answer = w.run(job_with("1-product.png"))
+    assert answer["status"] == "ok" and "open_account_panel" not in w.actions()
+    assert answer["balance_before"] is None and answer["balance_after"] is None
 
 
 def test_without_pictures_nothing_is_attached(tmp_path):
@@ -184,26 +198,26 @@ def test_the_pictures_reach_the_page_in_order_with_their_bytes(tmp_path):
     assert w.page.attached == [("1-product.png", b"bytes of 1-product.png"), ("2-style.png", b"bytes of 2-style.png")]
 
 
-def test_the_answer_carries_the_full_picture_the_model_and_the_balance_before_and_after(tmp_path):
+def test_the_answer_carries_the_full_picture_and_the_model(tmp_path):
     w = world(tmp_path)
     answer = w.run()
     assert answer == {"status": "ok", "file_b64": base64.b64encode(PICTURE).decode(), "model": "Nano Banana 3",
-                      "balance_before": 10050, "balance_after": 10050}
+                      "balance_before": None, "balance_after": None}
 
 
-def test_the_account_panel_is_closed_through_its_own_button_and_a_panel_that_stays_open_stops_the_run(tmp_path):
+def test_a_left_open_account_panel_that_will_not_close_through_its_own_button_stops_the_run(tmp_path):
     w = world(tmp_path)
-    w.page.close_works = False
+    w.page.panel, w.page.close_works = True, False
     answer = w.run()
     assert answer["status"] == "stopped" and "Account details" in answer["message"]
     assert "type_prompt" not in w.actions() and "start_generation" not in w.actions()
 
 
-def test_a_panel_left_open_by_an_earlier_run_is_read_and_closed_without_clicking_it_open(tmp_path):
+def test_a_panel_left_open_by_an_earlier_run_is_closed_first(tmp_path):
     w = world(tmp_path)
     w.page.panel = True
     answer = w.run()
-    assert answer["status"] == "ok" and answer["balance_before"] == 10050, answer
+    assert answer["status"] == "ok", answer
     assert w.actions()[:2] == ["close_account_panel", "clear_prompt"]
 
 
@@ -212,14 +226,14 @@ def test_a_click_that_fails_on_the_page_stops_the_run_with_a_plain_message(tmp_p
     w.page.fail_on = "start_generation"
     answer = w.run()
     assert answer["status"] == "stopped" and "start_generation" not in answer["message"], answer
-    assert "Timeout 30000ms exceeded" in answer["message"] and "download_full" not in w.actions()
+    assert "Timeout 30000ms exceeded" in answer["message"] and not w.page.fetched
 
 
 def test_waiting_for_the_picture_has_a_time_limit_and_nothing_is_saved(tmp_path):
     w = world(tmp_path, polls_to_draw=None)
     answer = w.run({**job_with(), "timeout": 60})
     assert answer["status"] == "stopped" and "60" in answer["message"]
-    assert "download_full" not in w.actions()
+    assert not w.page.fetched
     assert w.counter.path.exists() is False
 
 
@@ -314,7 +328,7 @@ def test_the_daily_limit_ends_the_drawing_with_flows_own_reset_words_and_saves_n
     w.page.warning, w.page.warn_after = LIMIT_TEXT, "start_generation"
     answer = w.run()
     assert answer["status"] == "daily_limit" and "resets in 5 hours" in answer["reset"]
-    assert "download_full" not in w.actions() and not w.counter.path.exists()
+    assert not w.page.fetched and not w.counter.path.exists()
 
 
 def test_the_credit_balance_is_read_from_the_account_panel_text():

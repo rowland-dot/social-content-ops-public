@@ -9,7 +9,8 @@
   - 每个界面动作之前先等 12~28 秒（随机），一次只发一条提示词；
   - 一轮最多 40 张图（停手两小时以上算新的一轮）；
   - 出现验证码、登录页、“unusual traffic”、限流提示、被登出或任何意料之外的页面，立刻停，说一句人话，绝不去解、去绕；
-  - 打开的“Account details”面板用它自己的关闭按钮关（它不理 Escape）。
+  - 打开的“Account details”面板用它自己的关闭按钮关（它不理 Escape）；
+  - 图片不花积分，所以出图时不读余额；Flow 一画好就立刻把原图存下来，不再等（负责人，2026-12-12）。
 """
 
 from __future__ import annotations
@@ -153,7 +154,13 @@ def _draw_image(job: dict, page, pacer: Pacer, counter: RunCounter, sleep, clock
         raise Stop(f"这个助手现在只出图片，收到的任务是 {job.get('kind')}（video 另有计划）。 This helper draws pictures only.")
     look(page)
     counter.check()
-    before = _balance(page, pacer)
+    # pictures cost no credits, so no balance is read for them (owner, 2026-12-12)
+    if page.panel_open():  # an earlier stopped run may have left it open; clicking under it would time out
+        pacer.pause()
+        page.close_account_panel()
+        if page.panel_open():
+            raise Stop("“Account details”面板没能用它自己的关闭按钮关上（它不理 Escape），已停止，免得挡住后面的点击。"
+                       " The Account details panel did not close with its own close button; stopped.")
     pacer.pause()
     page.clear_prompt()  # pictures or words a stopped run left in the prompt box would be sent twice
     look(page)
@@ -183,17 +190,12 @@ def _draw_image(job: dict, page, pacer: Pacer, counter: RunCounter, sleep, clock
             if clock() >= deadline:
                 raise Stop(f"Flow 超过 {timeout} 秒还没画好，已停止，没有保存任何图。 Flow did not finish within {timeout} seconds.")
             sleep(POLL_SECONDS)
-        pacer.pause()
-        page.open_tile_menu()
-        look(page)
-        pacer.pause()
-        data = page.download_full()
+        data = page.download_full()  # an in-page fetch, not a click, so it needs no pause
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     counter.add()
-    after = _balance(page, pacer)
     return {"status": "ok", "file_b64": base64.b64encode(data).decode(), "model": "Nano Banana 3",
-            "balance_before": before, "balance_after": after}
+            "balance_before": None, "balance_after": None}
 
 
 def run_job(job: dict, page, *, pacer: Pacer, counter: RunCounter, sleep=time.sleep, clock=time.time) -> dict:
@@ -343,9 +345,6 @@ class PlaywrightFlowPage:
 
     def tile_count(self) -> int:
         return self._results().count()
-
-    def open_tile_menu(self) -> None:  # bring the new drawing into view, as a person looks at it before saving
-        self._results().last.scroll_into_view_if_needed()
 
     def download_full(self) -> bytes:
         src = self._results().last.get_attribute("src") or ""
