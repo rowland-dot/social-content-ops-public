@@ -13,9 +13,22 @@ The page marks its parts with classes (the tests read them): each shot is an ele
 class `still`. The note, the voice line and the scene each sit in their own element, so a ruling note never
 becomes part of the spoken line.
 
+A Flow video plan carries seven more columns after those, in this order:
+景别 | 分镜图提示词 | 屏幕文字 | 动作提示词 | 运镜 | 声音 | 模型
+(the shot size, the still's prompt, the text printed on screen, the motion prompt, the one camera move, the sound cue,
+and the Flow model: omni-1.2-flash or veo-3.1-lite). 动作提示词, 运镜 and 模型 may not be empty, and 时间 must be a span
+of whole seconds. The credits are never written in the plan: the page shows, for each shot, the draft pass
+(a 360p clip on Omni, the 720p clip on Veo) and the final pass (the free upscale to 1080p; Veo has none), worked out from
+the shot's length and model with the one price table in flow_video.py, so a changed length changes them. The same
+command also writes the storyboard as JSON (default `storyboard.json` beside the plan, or --storyboard-json): the
+table's every cell, the length in seconds and the credits, for the checks and the draft pass to read. It is written
+from the plan and never edited by hand. A plan whose table has only the first seven columns, and a short-drama
+episode, build exactly the page they always did and write no JSON. A plan mixes the two layouts in no table.
+
 Usage:
     storyboard_page.py build --plan outputs/<brand>/<month>/<video>/plan.md
                              [--storyboard <folder of stills>] [--script-only] [-o <page.html>]
+                             [--storyboard-json <storyboard.json>]
 
 --script-only is for the first approval, when the script is ready and no still exists yet: the page shows the same
 rows with the words 分镜图还没出 where the picture will go, and the 分镜图 column is not read. The owner approves the
@@ -44,6 +57,16 @@ from urllib.parse import quote
 COLUMNS = ["镜", "时间", "口播", "画面", "来源", "分镜图", "备注"]
 DEFAULT_PAGE_NAME = "分镜脚本-审批稿.html"
 DEFAULT_STILLS_FOLDER = "storyboard"
+DEFAULT_JSON_NAME = "storyboard.json"
+# The Flow video table: the seven columns above, then these. Column -> (the class its text has on the page, its JSON key),
+# in the order the page shows them.
+FLOW_FIELDS = {"景别": ("shot-size", "shot_size"), "运镜": ("camera", "camera_move"),
+               "动作提示词": ("motion", "motion_prompt"), "声音": ("sound", "sound_cue"),
+               "分镜图提示词": ("still-prompt", "still_prompt"), "屏幕文字": ("on-screen", "on_screen_text"),
+               "模型": ("model", "model")}
+FLOW_COLUMNS = ["景别", "分镜图提示词", "屏幕文字", "动作提示词", "运镜", "声音", "模型"]
+FLOW_REQUIRED = ("动作提示词", "运镜", "模型")  # the motion, the move and the model: the credits and the draft need them
+SPAN = re.compile(r"(\d+(?:\.\d+)?)\s*[–—-]\s*(\d+(?:\.\d+)?)\s*s?")
 
 
 def _die(msg: str) -> None:
@@ -86,23 +109,52 @@ def check_still(where: str, still: str, stills: Path) -> None:
         _die(f"{where}：分镜图「{still}」不在 {stills}（这一格只写文件名，别的说明放进 备注）")
 
 
+def flow_credits(where: str, shot: dict) -> None:
+    """Reads a Flow row's length and works out its credits into the shot (`秒`, `草稿`, `终稿`). The price table is
+    flow_video.PRICES and nowhere else; a row it cannot price stops the build and names the shot."""
+    import flow_video  # only a Flow plan needs the price table, so no other page loads it
+    for column in FLOW_REQUIRED:
+        if not shot[column]:
+            _die(f"{where}：{column} 一格是空的")
+    match = SPAN.fullmatch(shot["时间"])
+    if not match:
+        _die(f"{where}：时间「{shot['时间']}」要写成起止秒数，如 0.00–8.00s")
+    length = float(match.group(2)) - float(match.group(1))
+    if length <= 0 or abs(length - round(length)) > 1e-6:
+        _die(f"{where}：时间「{shot['时间']}」不是整秒（Flow 按整秒算积分）")
+    model, seconds = shot["模型"], round(length)
+    if model not in flow_video.PRICES:
+        _die(f"{where}：模型「{model}」不在价格表里（有：{'、'.join(flow_video.PRICES)}）")
+    table = flow_video.PRICES[model]
+    try:  # the draft is the 360p clip where the model has one, else its 720p clip; the final is the free 1080p upscale
+        draft = flow_video.clip_credits(model, "draft", "360p" if "360p" in table["generate"] else "720p", seconds)
+        final = flow_video.clip_credits(model, "upscale", "1080p", seconds) if "1080p" in table["upscale"] else 0
+    except ValueError as err:
+        _die(f"{where}：{err}")
+    shot.update({"秒": seconds, "草稿": draft, "终稿": final})
+
+
 def shots_of(heading: str, table_lines: list[str], stills: Path | None) -> list[dict[str, str]]:
     """The shots of one table, every row checked. Anything unreadable stops the build and names the row: the page
     is a copy of the plan, so a row the script has to guess at is a row it must not show. `stills` is None for the
     script stage (--script-only), when no still exists yet and the 分镜图 column is not read."""
     rows = [split_row(line) for line in table_lines]
-    if rows[0] != COLUMNS:
-        _die(f"「{heading}」的表头不对：应为 {' | '.join(COLUMNS)}，实际是 {' | '.join(rows[0])}。{LAYOUT_HINT}")
+    columns = rows[0] if rows[0] == COLUMNS + FLOW_COLUMNS else COLUMNS  # the Flow video layout, or the old seven
+    if rows[0] != columns:
+        _die(f"「{heading}」的表头不对：应为 {' | '.join(COLUMNS)}（Flow 视频计划后面再加 {' | '.join(FLOW_COLUMNS)}），"
+             f"实际是 {' | '.join(rows[0])}。{LAYOUT_HINT}")
     if len(rows) < 3 or not all(re.fullmatch(r":?-{3,}:?", c) for c in rows[1]):
         _die(f"「{heading}」的表头下面没有分隔行，或没有任何一镜。{LAYOUT_HINT}")
     shots = []
     for row in rows[2:]:
         where = f"「{heading}」镜 {row[0] if row else '?'}"
-        if len(row) != len(COLUMNS):
-            _die(f"{where}：这一行有 {len(row)} 格，应有 {len(COLUMNS)} 格。{LAYOUT_HINT}")
-        shot = dict(zip(COLUMNS, row))
+        if len(row) != len(columns):
+            _die(f"{where}：这一行有 {len(row)} 格，应有 {len(columns)} 格。{LAYOUT_HINT}")
+        shot = dict(zip(columns, row))
         if stills is not None:
             check_still(where, shot["分镜图"], stills)
+        if columns != COLUMNS:
+            flow_credits(where, shot)
         shots.append(shot)
     return shots
 
@@ -119,6 +171,12 @@ def article(shot: dict[str, str], page_folder: Path, stills: Path | None) -> str
         picture = f'<img class="still" src="{quote(path)}" alt="镜 {e(shot["镜"])}">'
     note = f'<p class="note-line"><span class="k">备注</span><span class="note">{e(shot["备注"])}</span></p>' \
         if shot["备注"] else ""
+    flow = ""
+    if "模型" in shot:  # a Flow video plan: the motion, the move, the sound and the credits sit beside the still
+        flow = "".join(f'<p><span class="k">{col}</span><span class="{cls}">{e(shot[col])}</span></p>'
+                       for col, (cls, _) in FLOW_FIELDS.items())
+        flow += (f'<p><span class="k">积分</span><span class="credits" data-draft="{shot["草稿"]}" '
+                 f'data-final="{shot["终稿"]}">草稿 {shot["草稿"]} · 终稿 {shot["终稿"]}</span></p>')
     return (
         f'<article class="shot" data-shot="{e(shot["镜"])}">'
         f'<div class="img">{picture}</div>'
@@ -127,7 +185,7 @@ def article(shot: dict[str, str], page_folder: Path, stills: Path | None) -> str
         f'<p><span class="k">口播</span><span class="voice">{e(shot["口播"])}</span></p>'
         f'<p><span class="k">画面</span><span class="scene">{e(shot["画面"])}</span></p>'
         f'<p><span class="k">来源</span><span class="source">{e(shot["来源"])}</span></p>'
-        f"{note}</div></article>"
+        f"{flow}{note}</div></article>"
     )
 
 
@@ -211,7 +269,23 @@ def drama_shots(episode: Path, stills: Path | None) -> list[dict[str, str]]:
     return [shot for _, shot in shots]
 
 
-def build_page(plan: Path, stills: Path | None, page: Path) -> str:
+def storyboard_json(plan: Path, stills: Path | None, groups: list[tuple[str | None, list[dict]]]) -> str:
+    """The storyboard of a Flow plan as JSON, from the same shots the page shows: every cell, the length and the credits."""
+    shots = []
+    for option, rows in groups:
+        for shot in rows:
+            shots.append({"option": option, "number": shot["镜"], "time": shot["时间"], "seconds": shot["秒"],
+                          "voice_over": shot["口播"], "scene": shot["画面"], "source": shot["来源"],
+                          "still": None if stills is None else shot["分镜图"], "note": shot["备注"],
+                          **{key: shot[col] for col, (_, key) in FLOW_FIELDS.items()},
+                          "credits": {"draft": shot["草稿"], "final": shot["终稿"]}})
+    board = {"do_not_edit": f"Written from {plan.name} by storyboard_page.py; change the plan and build again.",
+             "shots": shots}
+    return json.dumps(board, ensure_ascii=False, indent=2) + "\n"
+
+
+def build_page(plan: Path, stills: Path | None, page: Path) -> tuple[str, str | None]:
+    """The page, and the storyboard JSON when the plan is a Flow video plan (None for the old seven columns)."""
     text = plan.read_text(encoding="utf-8")
     main_tables = [(h, lines) for h, lines in tables(text) if "分镜表" in h]
     if len(main_tables) != 1:
@@ -227,6 +301,10 @@ def build_page(plan: Path, stills: Path | None, page: Path) -> str:
         if label in [name for name, _ in endings]:
             _die(f"两个待定结尾同名：「{label}」")
         endings.append((label, shots_of(heading, lines, stills)))
+    flow = "模型" in main[0]
+    for label, shots in endings:
+        if ("模型" in shots[0]) != flow:
+            _die(f"待定结尾「{label}」的列和分镜表不是同一种（Flow 视频的列要么都有，要么都没有）。{LAYOUT_HINT}")
     rows = "\n".join(article(s, page.parent, stills) for s in main)
     switches = options = ""
     if endings:
@@ -238,7 +316,8 @@ def build_page(plan: Path, stills: Path | None, page: Path) -> str:
             + "\n".join(article(s, page.parent, stills) for s in shots) + "\n</section>"
             for label, shots in endings)
     title = next((m.group(1) for m in re.finditer(r"^#\s+(.*?)\s*$", text, re.M)), plan.parent.name)
-    return render(title, rows, switches, options)
+    board = storyboard_json(plan, stills, [(None, main)] + endings) if flow else None
+    return render(title, rows, switches, options), board
 
 
 def render(title: str, rows: str, switches: str, options: str) -> str:
@@ -272,10 +351,15 @@ def cmd_build(a) -> int:
         _die(f"plan not found: {plan}")
     stills = None if a.script_only else Path(a.storyboard) if a.storyboard else plan.parent / DEFAULT_STILLS_FOLDER
     page =Path(a.output) if a.output else plan.parent / DEFAULT_PAGE_NAME
-    content = build_page(plan, stills, page)
+    content, board = build_page(plan, stills, page)
     page.parent.mkdir(parents=True, exist_ok=True)
     page.write_text(content, encoding="utf-8")
     print(f"OK: {page}")
+    if board is not None:
+        board_path = Path(a.storyboard_json) if a.storyboard_json else plan.parent / DEFAULT_JSON_NAME
+        board_path.parent.mkdir(parents=True, exist_ok=True)
+        board_path.write_text(board, encoding="utf-8")
+        print(f"OK: {board_path}")
     return 0
 
 
@@ -289,6 +373,8 @@ def main() -> int:
     p.add_argument("--script-only", action="store_true",
                    help="the script stage, before any still is made: show the script, say the stills are not made")
     p.add_argument("-o", "--output", help="the page to write (default: beside the plan)")
+    p.add_argument("--storyboard-json", help="a Flow video plan only: where to write the storyboard JSON"
+                                             " (default: storyboard.json beside the plan)")
     p.set_defaults(func=cmd_build)
     a = ap.parse_args()
     if not getattr(a, "func", None):

@@ -78,14 +78,11 @@ def _answer(stdout: str) -> dict | None:
     return None
 
 
-def draw(prompt: str, images: list[str], *, timeout: int = 900) -> FlowPicture:
-    """让 Flow 画一张图（给了 images 就是带着这些图画），返回 Flow 的原图字节（PNG 或 WebP）。失败抛 FlowError。"""
+def send(job: dict, timeout: int) -> dict:
+    """把一个任务交给 Windows 的 Python 去跑 flow_driver.py，返回它最后一行 JSON 答复；出不来答复就抛 FlowError。"""
     python = windows_python()
     if python is None:
         raise FlowError(NO_PYTHON)
-    job = {"kind": "image", "prompt": prompt, "timeout": timeout,
-           "images": [{"name": f"{n}-{Path(p).name}", "data_b64": base64.b64encode(Path(p).read_bytes()).decode()}
-                      for n, p in enumerate(images, 1)]}
     try:
         done = subprocess.run([*python, _driver_argument()], input=json.dumps(job), capture_output=True, text=True,
                               encoding="utf-8", errors="replace",  # Windows Python may write its crash in GBK
@@ -98,6 +95,15 @@ def draw(prompt: str, images: list[str], *, timeout: int = 900) -> FlowPicture:
     if answer is None:
         detail = (done.stderr or done.stdout).strip()[-600:]
         raise FlowError(f"Flow 助手没有给出结果（退出码 {done.returncode}）：{detail}")
+    return answer
+
+
+def draw(prompt: str, images: list[str], *, timeout: int = 900) -> FlowPicture:
+    """让 Flow 画一张图（给了 images 就是带着这些图画），返回 Flow 的原图字节（PNG 或 WebP）。失败抛 FlowError。"""
+    job = {"kind": "image", "prompt": prompt, "timeout": timeout,
+           "images": [{"name": f"{n}-{Path(p).name}", "data_b64": base64.b64encode(Path(p).read_bytes()).decode()}
+                      for n, p in enumerate(images, 1)]}
+    answer = send(job, timeout)
     message = str(answer.get("message", ""))
     if answer["status"] == "ok":
         return FlowPicture(base64.b64decode(answer["file_b64"]), str(answer.get("model") or "Nano Banana 3"),

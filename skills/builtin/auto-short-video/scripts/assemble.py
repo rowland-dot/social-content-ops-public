@@ -419,6 +419,10 @@ def _make_shot_clip(shot: dict, dur: float, w: int, h: int, out: Path, workdir: 
     """
     base_vf = (f"scale={w}:{h}:force_original_aspect_ratio=decrease,"
                f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:black,setsar=1")
+    if shot.get("fit") == "crop":   # fill the frame and cut the overhang, around where the product sits (focus = its centre, 0-1)
+        fx, fy = shot.get("focus") or (0.5, 0.5)
+        base_vf = (f"scale={w}:{h}:force_original_aspect_ratio=increase,"
+                   f"crop={w}:{h}:'min(max(iw*{fx}-ow/2,0),iw-ow)':'min(max(ih*{fy}-oh/2,0),ih-oh)',setsar=1")
 
     def audio_args(src: str | None) -> tuple[list[str], list[str]]:
         if not include_audio:
@@ -738,6 +742,60 @@ def cmd_assemble(args) -> int:
     return 0
 
 
+CLIP_RESOLUTIONS = ("4k", "1080p", "720p")   # the saved copies of a shot, best first; the plain shot-<n>.mp4 is the 360p draft
+
+
+def _flow_clip(clips_dir: Path, number) -> Path:
+    for suffix in [f"-{r}" for r in CLIP_RESOLUTIONS] + [""]:
+        clip = clips_dir / f"shot-{number}{suffix}.mp4"
+        if clip.is_file():
+            return clip
+    fail(f"没有第 {number} 镜的 Flow 片段（找过 shot-{number}.mp4 和放大后的名字）：{clips_dir}")
+
+
+def cmd_flow_finish(args) -> int:
+    """Saved Flow clips (named by shot) + the Flow storyboard -> a finished video. The platform's shape (--aspect) and caption
+    size (--sub-size) are values Easel read from the brand profile and passes in; none given = the clip's own size, default captions."""
+    _check_ffmpeg()
+    ratio = None
+    if args.aspect:
+        m = re.fullmatch(r"(\d+):(\d+)", args.aspect)
+        if not m:
+            fail(f"--aspect 要写成 宽:高，如 3:4，实得「{args.aspect}」。")
+        ratio = (int(m.group(1)), int(m.group(2)))
+    try:
+        board = json.loads(Path(args.storyboard).read_text(encoding="utf-8"))["shots"]
+    except (KeyError, OSError, ValueError) as e:
+        fail(f"读不了 storyboard：{e}")
+    try:
+        args.focus = {int(k): tuple(float(v) for v in xy.split(",")) for k, xy in (f.split("=") for f in args.focus)}
+    except ValueError:
+        fail("--focus 要写成 镜号=X,Y，如 3=0.5,0.2")
+    clips_dir = Path(args.clips_dir)
+    shots = []
+    for shot in (s for s in board if not s.get("option")):   # a plan's alternative endings are not part of one video
+        clip = _flow_clip(clips_dir, shot["number"])
+        shots.append({"number": shot["number"], "video": str(clip), "duration": _probe_duration(str(clip)),
+                      "caption": shot.get("voice_over") or ""})
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                        "-of", "csv=p=0", shots[0]["video"]], capture_output=True, text=True)
+    w, h = (int(x) for x in r.stdout.strip().split(","))
+    if ratio and ratio[0] * h != ratio[1] * w:   # not the clip's own shape: crop to it
+        a, b = ratio
+        w, h = (w, w * b / a) if a * h > b * w else (h * a / b, h)   # the largest window of that shape inside the clip
+        w, h = round(w / 2) * 2, round(h / 2) * 2   # even sizes: yuv420p needs them
+        for shot in shots:
+            shot["fit"] = "crop"
+            shot["focus"] = args.focus.get(shot["number"], (0.5, 0.5))
+    sb = {"size": f"{w}x{h}", "shots": shots, "narration": args.narration, "bgm": args.bgm, "subtitle": args.subtitle,
+          "subtitle_size": args.sub_size}
+    out = Path(args.output) if args.output else clips_dir.parent / f"final-{args.platform}.mp4"
+    sb_file = out.with_suffix(".assemble.json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sb_file.write_text(json.dumps({k: v for k, v in sb.items() if v}, ensure_ascii=False, indent=2), encoding="utf-8")
+    return cmd_assemble(argparse.Namespace(storyboard=str(sb_file), output=str(out)))
+
+
 def cmd_selftest(_args) -> int:
     _check_ffmpeg()
     static_vf = _image_filter("static", 1080, 1920, 60)
@@ -958,6 +1016,19 @@ def main() -> int:
                    help="视频短于所需时长时填满方式：trim=自然(裁/仅冻结尾巴,不慢放不循环,短剧默认)、"
                         "auto=慢放/循环、stretch/loop/freeze=强制。默认读 storyboard.pad_mode，缺则 auto")
     p.set_defaults(func=cmd_assemble)
+    pf = sub.add_parser("flow-finish", help="把存好的 Flow 片段（按镜号命名）合成某个平台的成片")
+    pf.add_argument("--storyboard", required=True, help="storyboard_page.py 写的 storyboard.json（取镜号和口播）")
+    pf.add_argument("--clips-dir", required=True, help="存着 shot-<镜号>.mp4（和放大后的 shot-<镜号>-1080p.mp4）的文件夹")
+    pf.add_argument("--platform", required=True, help="平台名，只用来给成片起名 final-<平台>.mp4，如 小红书")
+    pf.add_argument("--aspect", help="这个平台的画幅，如 9:16、3:4、4:5（Easel 从品牌 Profile 读出后传入）；不给就用片段自己的尺寸")
+    pf.add_argument("--sub-size", dest="sub_size", type=int, help="字幕字号（像素，Easel 从品牌 Profile 的字幕规格读出后传入）；不给用默认")
+    pf.add_argument("--narration", help="配音文件")
+    pf.add_argument("--bgm", help="背景音乐文件")
+    pf.add_argument("--subtitle", help="SRT 字幕；不给就用分镜里每镜的口播做字幕")
+    pf.add_argument("--focus", action="append", default=[], metavar="镜号=X,Y",
+                    help="3:4、4:5 裁切时产品在这一镜画面里的中心位置（宽、高的 0-1 比例，默认 0.5,0.5）；可重复")
+    pf.add_argument("-o", "--output", help="成片路径；默认放进视频文件夹（片段文件夹的上一层）的 final-<平台>.mp4")
+    pf.set_defaults(func=cmd_flow_finish)
     p2 = sub.add_parser("selftest", help="自检（生成测试成片）")
     p2.set_defaults(func=cmd_selftest)
     args = ap.parse_args()

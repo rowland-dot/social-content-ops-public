@@ -43,7 +43,7 @@ MODEL_GROUPS: dict[str, dict[str, Any]] = {
         "label": "AI 视频生成",
         "settings": [
             _key("VIDEO_PROVIDER", "默认视频 provider", required=False, secret=False,
-                 choices=("dashscope", "ark", "kling", "openai-compatible", "xhs-maas", "agnes")),
+                 choices=("dashscope", "ark", "kling", "openai-compatible", "xhs-maas", "agnes", "flow")),
             _key("VIDEO_CAPABILITIES_JSON", "模型能力覆盖 JSON", required=False, secret=False),
         ],
         "providers": [
@@ -97,6 +97,10 @@ MODEL_GROUPS: dict[str, dict[str, Any]] = {
                     _key("AGNES_MODEL", "视频模型", required=False, secret=False),
                     _key("AGNES_SIZE", "分辨率", required=False, secret=False),
                 ],
+            },
+            {
+                # 走负责人的 Google Flow 订阅（Ultra），没有 key；只有被选为 VIDEO_PROVIDER 才算已配置。
+                "id": "flow", "name": "Google Flow 订阅（视频，无 key）", "keyless": True, "keys": [],
             },
         ],
     },

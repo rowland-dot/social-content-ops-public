@@ -575,3 +575,193 @@ def test_build_without_a_plan_or_a_drama_episode_is_refused(tmp_path):
     result = subprocess.run([sys.executable, str(SCRIPT), "build"], cwd=ROOT, capture_output=True, text=True,
                             encoding="utf-8")
     assert result.returncode == 2 and "--plan" in result.stderr and "Traceback" not in result.stderr
+
+
+# --- the Flow video table: seven more columns, credits computed from the price table (issue 09) ---------------
+# A plan whose header is the old seven columns plus 景别 | 分镜图提示词 | 屏幕文字 | 动作提示词 | 运镜 | 声音 | 模型 is a Flow
+# video plan. Credits are never typed in the plan: the page and the storyboard JSON compute them from the shot's length
+# (the 时间 span), its model and the pass. Expected credits below are worked by hand from Google's published prices
+# (Omni 1.2 Flash 360p draft: 1 a second to 10 s, 2 for each second after; upscale to 1080p: 0 to 10 s, 1 a second
+# after; Veo 3.1 Lite: 5 a clip, 720p, no upscale), never read back from the script.
+
+FLOW_HEADER = ("| 镜 | 时间 | 口播 | 画面 | 来源 | 分镜图 | 备注 | 景别 | 分镜图提示词 | 屏幕文字 | 动作提示词 | 运镜 | 声音 | 模型 |\n"
+               "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
+
+PLAN_FLOW = f"""# 视频97｜测试用Flow分镜
+
+## 分镜表
+{FLOW_HEADER}| 01 | 0.00–8.00s | 你好，世界。 | 一罐产品放在台面 | Flow | shot01.png | | 近景 | 白色台面上的产品罐 | 新品上市 | slow push-in, single unbroken shot <产品> | slow push-in | 轻柔环境声 | omni-1.2-flash |
+| 02 | 8.00–12.00s | 再见。 | 产品侧面 | Flow | shot02.png | 10-15 负责人定 | 特写 | 产品侧面的光 |  | partial orbit, single unbroken shot | partial orbit | 无 | veo-3.1-lite |
+| 03 | 12.00–24.00s | 谢谢。 | 空镜 | Flow | shot03.png | | 全景 | 空台面 | 谢谢观看 | crane up, single unbroken shot | crane up | 风声 | omni-1.2-flash |
+"""
+FLOW_STILLS = ("shot01.png", "shot02.png", "shot03.png")
+
+FLOW_EXPECTED = [  # (no, shot size, still prompt, on-screen text, motion prompt, camera move, sound cue, model, draft, final)
+    ("01", "近景", "白色台面上的产品罐", "新品上市", "slow push-in, single unbroken shot <产品>", "slow push-in", "轻柔环境声",
+     "omni-1.2-flash", 8, 0),   # 8 s at 1 credit a second; the free upscale to 1080p
+    ("02", "特写", "产品侧面的光", "", "partial orbit, single unbroken shot", "partial orbit", "无",
+     "veo-3.1-lite", 5, 0),     # a Veo clip is 5 whatever its length; Veo has no upscale to buy
+    ("03", "全景", "空台面", "谢谢观看", "crane up, single unbroken shot", "crane up", "风声",
+     "omni-1.2-flash", 14, 2),  # 10 s at 1 plus 2 s at 2 = 14; the upscale is 0 to 10 s and 1 a second after = 2
+]
+
+
+class FlowPage(HTMLParser):
+    """The Flow fields of each shot of the page, by the classes the script documents."""
+
+    FIELDS = ("shot-size", "still-prompt", "on-screen", "motion", "camera", "sound", "model", "credits")
+
+    def __init__(self, text: str):
+        super().__init__(convert_charrefs=True)
+        self.shots: list[dict] = []
+        self._field = None
+        self._buffer: list[str] = []
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        classes = (a.get("class") or "").split()
+        if tag == "article" and "shot" in classes:
+            self.shots.append({name: None for name in self.FIELDS})
+        for name in self.FIELDS:
+            if name in classes and self.shots:
+                self._field, self._buffer, self._tag = name, [], tag
+                if name == "credits":
+                    self.shots[-1]["draft"], self.shots[-1]["final"] = a.get("data-draft"), a.get("data-final")
+
+    def handle_data(self, data):
+        if self._field:
+            self._buffer.append(data)
+
+    def handle_endtag(self, tag):
+        if self._field and tag == self._tag:
+            self.shots[-1][self._field] = "".join(self._buffer)
+            self._field = None
+
+
+def build_flow(tmp: Path, plan_text: str = PLAN_FLOW, *, stills=FLOW_STILLS, extra=()):
+    result, page = build(tmp, plan_text, stills=stills, extra=extra)
+    return result, page, page.parent / "storyboard.json"
+
+
+def test_a_flow_plan_page_shows_each_shot_with_its_still_motion_camera_sound_and_credits(tmp_path):
+    result, page, _ = build_flow(tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    parsed = read_page(page)
+    flow = FlowPage(page.read_text(encoding="utf-8")).shots
+    assert [s["src"] for s in parsed.shots] == [f"storyboard/{n}" for n in FLOW_STILLS]  # the still, as before
+    got = [(p["no"], f["shot-size"], f["still-prompt"], f["on-screen"], f["motion"], f["camera"], f["sound"], f["model"],
+            int(f["draft"]), int(f["final"])) for p, f in zip(parsed.shots, flow)]
+    assert got == [(e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9]) for e in FLOW_EXPECTED]
+    assert "草稿 8" in flow[0]["credits"] and "终稿 2" in flow[2]["credits"]
+    assert "<产品>" not in page.read_text(encoding="utf-8")  # the plan's text is escaped here too
+
+
+def test_a_flow_plan_page_shows_the_same_fields_at_the_script_stage_before_any_still_exists(tmp_path):
+    result, page, _ = build_flow(tmp_path, without_stills(PLAN_FLOW, FLOW_STILLS), stills=(), extra=("--script-only",))
+    assert result.returncode == 0, result.stdout + result.stderr
+    flow = FlowPage(page.read_text(encoding="utf-8")).shots
+    assert [(f["camera"], int(f["draft"]), int(f["final"])) for f in flow] == \
+           [("slow push-in", 8, 0), ("partial orbit", 5, 0), ("crane up", 14, 2)]
+    assert [f["sound"] for f in flow] == ["轻柔环境声", "无", "风声"]
+    assert page.read_text(encoding="utf-8").count("分镜图还没出") == 3
+
+
+def test_changing_a_shots_length_changes_its_credits_with_no_number_typed(tmp_path):
+    shorter = PLAN_FLOW.replace("0.00–8.00s", "0.00–5.00s").replace("12.00–24.00s", "12.00–20.00s")
+    result, page, _ = build_flow(tmp_path, shorter)
+    assert result.returncode == 0, result.stdout + result.stderr
+    flow = FlowPage(page.read_text(encoding="utf-8")).shots
+    assert [(int(f["draft"]), int(f["final"])) for f in flow] == [(5, 0), (5, 0), (8, 0)]
+
+
+def test_the_storyboard_json_is_written_by_the_same_command_with_every_field_of_the_stories(tmp_path):
+    result, page, json_path = build_flow(tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    shots = json.loads(json_path.read_text(encoding="utf-8"))["shots"]
+    assert [s["number"] for s in shots] == ["01", "02", "03"]
+    assert [s["seconds"] for s in shots] == [8, 4, 12]  # the length, from each 时间 span
+    first = shots[0]
+    assert (first["shot_size"], first["camera_move"], first["still_prompt"], first["motion_prompt"],
+            first["sound_cue"], first["voice_over"], first["on_screen_text"]) == \
+           ("近景", "slow push-in", "白色台面上的产品罐", "slow push-in, single unbroken shot <产品>", "轻柔环境声",
+            "你好，世界。", "新品上市")
+    assert [(s["model"], s["credits"]) for s in shots] == [
+        ("omni-1.2-flash", {"draft": 8, "final": 0}), ("veo-3.1-lite", {"draft": 5, "final": 0}),
+        ("omni-1.2-flash", {"draft": 14, "final": 2})]
+    assert [s["still"] for s in shots] == list(FLOW_STILLS)
+
+
+def test_the_storyboard_json_can_go_where_the_caller_says(tmp_path):
+    elsewhere = tmp_path / "out" / "board.json"
+    result, page, default = build_flow(tmp_path, extra=("--storyboard-json", str(elsewhere)))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert elsewhere.is_file() and not default.exists()
+
+
+def test_the_json_at_the_script_stage_has_no_still_yet(tmp_path):
+    result, page, json_path = build_flow(tmp_path, without_stills(PLAN_FLOW, FLOW_STILLS), stills=(),
+                                         extra=("--script-only",))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert [s["still"] for s in json.loads(json_path.read_text(encoding="utf-8"))["shots"]] == [None, None, None]
+
+
+FLOW_ENDINGS_PLAN = PLAN_FLOW + f"""
+## 待定结尾：方案 A（甲）
+{FLOW_HEADER}| 04 | 24.00–30.00s | 结尾甲。 | 甲画面 | Flow | A-shot04.png | | 近景 | 甲 | | crane up, single unbroken shot | crane up | 无 | omni-1.2-flash |
+"""
+
+
+def test_an_open_ending_of_a_flow_plan_has_its_credits_and_its_option_name_in_the_json(tmp_path):
+    result, page, json_path = build_flow(tmp_path, FLOW_ENDINGS_PLAN, stills=FLOW_STILLS + ("A-shot04.png",))
+    assert result.returncode == 0, result.stdout + result.stderr
+    last = json.loads(json_path.read_text(encoding="utf-8"))["shots"][-1]
+    assert (last["number"], last["option"], last["credits"]) == ("04", "方案 A（甲）", {"draft": 6, "final": 0})
+    assert FlowPage(page.read_text(encoding="utf-8")).shots[-1]["camera"] == "crane up"
+
+
+def test_old_seven_column_plans_and_drama_episodes_write_no_json_and_show_no_flow_fields(tmp_path):
+    result, page = build(tmp_path, PLAN_NO_ENDINGS)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not (page.parent / "storyboard.json").exists()
+    assert not re.search(r'class="(shot-size|still-prompt|on-screen|motion|camera|sound|model|credits)"',
+                         page.read_text(encoding="utf-8"))
+
+
+FLOW_REFUSALS = {
+    "a flow row with a cell too few": (
+        PLAN_FLOW.replace("| 无 | veo-3.1-lite |", "| veo-3.1-lite |"), ["镜 02"]),
+    "a model the price table does not know": (
+        PLAN_FLOW.replace("| 风声 | omni-1.2-flash |", "| 风声 | sora |"), ["镜 03", "sora", "omni-1.2-flash"]),
+    "a shot with no model": (
+        PLAN_FLOW.replace("| 风声 | omni-1.2-flash |", "| 风声 |  |"), ["镜 03", "模型"]),
+    "a shot with no motion prompt": (
+        PLAN_FLOW.replace("| partial orbit, single unbroken shot |", "|  |"), ["镜 02", "动作提示词"]),
+    "a shot with no camera move": (
+        PLAN_FLOW.replace("| crane up | 风声 |", "|  | 风声 |"), ["镜 03", "运镜"]),
+    "a time that is not a span": (
+        PLAN_FLOW.replace("8.00–12.00s", "八秒"), ["镜 02", "时间"]),
+    "a length that is not whole seconds": (
+        PLAN_FLOW.replace("0.00–8.00s", "0.00–7.50s"), ["镜 01", "整秒"]),
+    "a length past what Google prices": (
+        PLAN_FLOW.replace("12.00–24.00s", "12.00–30.00s"), ["镜 03", "18"]),
+    "the old header over a flow row": (
+        PLAN_FLOW.replace(FLOW_HEADER, HEADER), ["镜 01"]),
+    "a flow table whose columns are in the wrong order": (
+        PLAN_FLOW.replace("| 运镜 | 声音 |", "| 声音 | 运镜 |"), ["表头"]),
+    "an old-format ending under a flow table": (
+        FLOW_ENDINGS_PLAN.replace(FLOW_HEADER + "| 04 |", HEADER + "| 04 |")
+        .replace("| 近景 | 甲 | | crane up, single unbroken shot | crane up | 无 | omni-1.2-flash |", "|"),
+        ["方案 A（甲）", "同一种"]),
+}
+
+
+@pytest.mark.parametrize("what", FLOW_REFUSALS)
+def test_a_flow_plan_that_cannot_be_read_stops_the_build_naming_the_shot_and_writes_nothing(what, tmp_path):
+    plan_text, must_name = FLOW_REFUSALS[what]
+    result, page, json_path = build_flow(tmp_path, plan_text, stills=FLOW_STILLS + ("A-shot04.png",))
+    assert result.returncode == 2, (result.returncode, result.stdout, result.stderr)
+    for name in must_name:
+        assert name in result.stderr, (name, result.stderr)
+    assert "Traceback" not in result.stderr
+    assert not page.exists() and not json_path.exists()

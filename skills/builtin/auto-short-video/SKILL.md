@@ -82,6 +82,7 @@ layer: produce
    缩短它，或拆成两条字幕（各对应配音的一句），再重新合成。
    字幕字号：`subtitle_size`（可选，像素，正整数，如 84）；不写则按短边 ×0.05（1080×1920 是 54）。命令行 `--sub-size` 优先于它。
    `subtitle` 给的是现成的 `.ass` 文件时，字号不能用（它自带样式、原样烧录），合成器会报错：改传 SRT。
+   Flow 片段（按镜存成 `shot-<镜号>.mp4`）不手写 storyboard，用 `assemble.py flow-finish`（命令和参数见 [flow-video](../flow-video/SKILL.md) 第 8 步）：同样由 Easel 读 Profile，把画幅和字号当 `--aspect`、`--sub-size` 传入，3:4、4:5 从 9:16 片段裁出。
    合成器自动做：按 `image_motion` 生成静帧或 Ken Burns、补边到画幅、拼接、配音+BGM 混音（配音说话处音乐自动压低、说完恢复）、烧录字幕。
 
 7. **成片音频自检**（交付前必跑，让脚本量，不手工量）：

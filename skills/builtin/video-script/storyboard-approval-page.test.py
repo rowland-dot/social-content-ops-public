@@ -70,3 +70,25 @@ def test_every_flag_the_skills_pass_to_the_builder_is_one_the_builder_has():
             for flag in re.findall(r"(--[a-z][a-z-]*)", command):
                 assert flag in help_text, f"{name} passes {flag}, which the builder does not have"
     assert commands >= 2  # the skills really do carry commands, so an empty loop cannot pass
+
+
+# --- the Flow video table (issue 09): the instructions and the builder's own documentation name the new columns ---
+
+FLOW_COLUMNS = "景别 | 分镜图提示词 | 屏幕文字 | 动作提示词 | 运镜 | 声音 | 模型"
+
+
+def test_video_script_describes_the_flow_columns_the_credits_and_the_json():
+    section = skill("video-script").split("计划里的分镜表", 1)[1]
+    assert f"镜 | 时间 | 口播 | 画面 | 来源 | 分镜图 | 备注 | {FLOW_COLUMNS}" in section
+    assert "积分" in section and "不要手写" in section  # credits are worked out, never typed into the plan
+    assert "storyboard.json" in section and "--storyboard-json" in section
+    assert "七列" in section and "照旧" in section  # the old seven-column table still builds as before
+    assert "十四列" in section and "不能混" in section  # every table of one plan uses the same layout
+
+
+def test_the_builders_own_documentation_names_the_flow_columns_and_the_json_flag():
+    text = BUILDER.read_text(encoding="utf-8")
+    assert FLOW_COLUMNS in text.split('"""', 2)[1]  # the module's own description
+    help_text = subprocess.run([sys.executable, str(BUILDER), "build", "--help"], capture_output=True, text=True,
+                               encoding="utf-8").stdout
+    assert "--storyboard-json" in help_text

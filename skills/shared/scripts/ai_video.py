@@ -15,11 +15,15 @@ Provider（--provider 或 env VIDEO_PROVIDER）：
   agnes              Agnes（apihub.agnes-ai.com，agnes-video-2.5-flash）。env AGNES_API_KEY
                      （可选 AGNES_BASE_URL / AGNES_MODEL / AGNES_SIZE）。OpenAI Videos 兼容创建
                      POST /v1/videos + 自定义端点 GET /agnesapi 轮询；默认带原生音频；外网走代理。
+  flow               Google Flow（负责人的 Ultra 订阅，无 key）。经 Windows Python 操作只给 Flow 用的 Chrome 窗口；
+                     片段无声；积分按 flow_video.py 里那一张价目表算。
 
 子命令：
   text2video    文生视频：--prompt [--duration --ratio --model -o]
   image2video   图生视频（含数字人首帧驱动）：--image --prompt [...]
   check         离线校验当前 provider 所需 env（不发请求）
+  credits       Flow 视频积分：按价目表算一串镜头的确切总数（不发请求）
+  balance       Flow 现有积分余额和重置日期（只读：打开 Account details 读一下再关上，不出片、不花积分）
 
 说明：各 provider 的请求/响应 schema 依据其公开 REST 文档实现，端点/字段各版本略有差异，
 model / base_url 均可用 env 覆盖；如报错请对照最新官方文档调整。
@@ -38,12 +42,14 @@ import subprocess
 import sys
 import time
 import urllib.error
-from output_paths import OUTPUTS_DIR, validate_output_path
+from output_paths import OUTPUTS_DIR, OutputPathError, validate_output_path
 import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
 
+import flow_image
+import flow_video
 from model_registry import env_aliases, provider_ids, provider_required_env
 
 try:
@@ -162,6 +168,8 @@ PROVIDER_CAPABILITIES: dict[str, dict[str, Any]] = {
     # dialogue 忠实度未测 → 保守 False，需 probe-dialogue 或 VIDEO_CAPABILITIES_JSON 确认后再置 True。
     "agnes": {"native_audio": True, "dialogue": False, "dialogue_faithful": False,
               "audio_reference": True, "audio_default": True},
+    # Flow 的片段一律无声（"Return silent videos"）；声音由 Easel 后面的步骤另做。
+    "flow": {"native_audio": False, "dialogue": False, "dialogue_faithful": False, "audio_reference": False},
 }
 
 # 能力协议里允许被缓存/env 覆盖的字段（统一给探针缓存合并与 VIDEO_CAPABILITIES_JSON 直接键用）
@@ -307,6 +315,7 @@ def resolve_model(provider: str, explicit: str | None = None, *, image: bool = F
         "openai-compatible": "sora-1",
         "xhs-maas": "happyhorse-1.0-i2v" if image else "happyhorse-1.0-t2v",
         "agnes": DEFAULT_AGNES_MODEL,
+        "flow": "omni-1.2-flash",
     }
     return defaults.get(provider, "")
 
@@ -645,6 +654,58 @@ def generate_agnes(args: argparse.Namespace, image: str | None) -> Path:
     return download_video(url, Path(args.output))
 
 
+# ── provider: flow（Google Flow 订阅，无 key）──────────────
+def generate_flow(args: argparse.Namespace, image: str | None) -> Path:
+    """先过关口、算积分，全部通过才把一个任务交给 Flow 助手；任何拒绝都发生在助手被调用之前。"""
+    if not image:
+        fail("Flow 视频只从已批准的起始画面（start frame）出发，不做纯文字生视频。 Flow video needs a start frame.")
+    phase, resolution = getattr(args, "phase", None), getattr(args, "resolution", None)
+    if not (args.duration and phase and resolution):
+        fail("Flow 视频需要 --duration、--resolution 和 --pass。 Flow video needs --duration, --resolution and --pass.")
+    model = resolve_model("flow", args.model, image=True)
+    try:
+        warnings = flow_video.check_request(phase, resolution, args.duration,
+                                            yes_draft=getattr(args, "yes_draft", False),
+                                            yes_upscale=getattr(args, "yes_upscale", False),
+                                            shot=getattr(args, "shot", None),
+                                            yes_shots=getattr(args, "yes_shot", None) or (), model=model)
+        credits = flow_video.clip_credits(model, phase, resolution, args.duration)
+    except ValueError as exc:
+        fail(str(exc))
+    for warning in warnings:
+        print(warning, file=sys.stderr)
+    path = Path(image)
+    if not path.is_file():
+        fail(f"输入图片不存在：{image}")
+    job = {"kind": "video", "pass": phase, "model": model, "resolution": resolution, "seconds": args.duration,
+           "ratio": args.ratio or "9:16", "prompt": args.prompt or "", "output_count": 1, "silent": True,
+           "expected_credits": credits, "pass_credits": getattr(args, "pass_credits", None) or credits,
+           "timeout": args.timeout}
+    if phase != "upscale":  # an upscale lifts a saved draft (`image` is that clip, found in Flow by its prompt), not a still
+        job["start_frame"] = {"name": path.name, "data_b64": base64.b64encode(path.read_bytes()).decode("ascii")}
+    print(f"[flow] 这一段 {credits} credits（{model}，{resolution}，{args.duration} s，{phase}）…", file=sys.stderr)
+    try:
+        clip = flow_video.submit(job, timeout=args.timeout)
+    except flow_video.FlowNoCredits as exc:
+        fail(f"{exc} Flow 积分重置 credits reset: {exc.reset}。视频到此停止，不会改用 Seedance、LibTV 或任何付费路线。"
+             f" Video work stops here; Seedance, LibTV and every paid route stay unused.")
+    except flow_video.FlowError as exc:
+        fail(str(exc))  # a stop (a refusal included) ends the run; the shot is not sent again and no other route is tried
+    def shown(n):
+        return "not read" if n is None else f"{n:,}"
+
+    args.balances = (clip.balance_before, clip.balance_after)  # for a pass that reports its own total
+    used = "not known" if None in (clip.balance_before, clip.balance_after) else clip.balance_before - clip.balance_after
+    print(f"[flow] 余额 balance before {shown(clip.balance_before)} · balance after {shown(clip.balance_after)}"
+          f" · credits used {used}", file=sys.stderr)  # shown before the save check: the credits are gone either way
+    if not flow_video.is_mp4(clip.data):
+        fail("Flow 给回来的不是原始 MP4（可能是预览或 GIF），没有保存。 Flow did not return the original MP4; nothing saved.")
+    out = Path(args.output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(clip.data)
+    return out
+
+
 GENERATORS = {
     "dashscope": generate_dashscope,
     "ark": generate_ark,
@@ -652,6 +713,7 @@ GENERATORS = {
     "openai-compatible": generate_openai_compatible,
     "xhs-maas": generate_xhs_maas,
     "agnes": generate_agnes,
+    "flow": generate_flow,
 }
 
 PROVIDER_REQUIRED_ENV = provider_required_env("video")
@@ -664,6 +726,12 @@ def _mask(value: str) -> str:
 def cmd_check(args: argparse.Namespace) -> int:
     provider = resolve_provider(args.provider)
     print(f"provider = {provider}")
+    if provider == "flow":  # a subscription, not an API: no key to check, and no window is opened
+        print("  需要：Windows 的 Python 3.11（装了 Playwright）和只给 Flow 用的 Chrome 窗口；不用 key。"
+              " Needs Windows Python 3.11 and the Flow-only Chrome window; no key.")
+        ok, detail = flow_image.check()
+        print(f"  {'[已就绪]' if ok else '[缺失]'} {detail}")
+        return 0 if ok else 1
     ok = True
     for name, required in PROVIDER_REQUIRED_ENV[provider]:
         value = env_lookup(name)
@@ -682,6 +750,70 @@ def cmd_check(args: argparse.Namespace) -> int:
         return 0
     print("结果：缺少必填配置，请补齐后再执行。", file=sys.stderr)
     return 1
+
+
+def cmd_credits(args: argparse.Namespace) -> int:
+    total = 0
+    for number, seconds in enumerate(args.shots, 1):
+        try:
+            credits = flow_video.clip_credits(args.model, args.phase, args.resolution, seconds)
+        except ValueError as exc:
+            fail(str(exc))
+        total += credits
+        print(f"shot {number}: {seconds} s = {credits} credits")
+    print(f"total = {total} credits")
+    return 0
+
+
+def cmd_upscale(args: argparse.Namespace) -> int:
+    """The upscale pass: each approved draft becomes a 1080p clip saved beside it, named by shot. The gates, the credit
+    sum and the per-clip report are generate_flow's own; this adds only which drafts are approved and the pass total."""
+    if resolve_provider(args.provider) != "flow":
+        fail("放大遍只有 Flow 路线。 The upscale pass is for the flow provider only.")
+    stems = {Path(path).stem: (path, prompt) for path, prompt in args.draft}
+    unknown = [shot for shot in args.approve if shot not in stems]
+    if not args.approve:
+        fail("没有一个已批准的草稿（--approve），没有放大任何东西。 No approved draft (--approve); nothing upscaled.")
+    if unknown:
+        fail(f"没有这些草稿：{', '.join(unknown)}。 No such draft: {', '.join(unknown)}.")
+    approved = list(dict.fromkeys(args.approve))
+    model = resolve_model("flow", args.model, image=True)
+    resolution = args.resolution
+    try:
+        for shot in approved:  # every approved shot is checked before any is sent: a missing yes stops the whole pass
+            flow_video.check_request("upscale", resolution, args.duration, yes_draft=args.yes_draft,
+                                     yes_upscale=args.yes_upscale, shot=shot, yes_shots=args.yes_shot)
+        credits = flow_video.clip_credits(model, "upscale", resolution, args.duration) * len(approved)
+    except ValueError as exc:
+        fail(str(exc))
+    print(f"[flow] 放大遍 upscale pass: {len(approved)} clips，{resolution}，{credits} credits", file=sys.stderr)
+    first = last = None
+    for shot in approved:
+        path, prompt = stems[shot]
+        try:
+            out = validate_output_path(Path(path).with_name(f"{shot}-{resolution}.mp4"))
+        except OutputPathError as exc:
+            fail(str(exc))
+        one = argparse.Namespace(**{**vars(args), "prompt": prompt, "phase": "upscale", "shot": shot,
+                                    "resolution": resolution, "output": str(out), "pass_credits": credits})
+        print(generate_flow(one, path))
+        first = one.balances[0] if first is None else first
+        last = one.balances[1]
+    used = "not known" if None in (first, last) else first - last
+    shown = lambda n: "not read" if n is None else f"{n:,}"  # noqa: E731
+    print(f"[flow] 放大遍 upscale pass 完成：balance before {shown(first)} · balance after {shown(last)}"
+          f" · credits used {used}", file=sys.stderr)
+    return 0
+
+
+def cmd_balance(args: argparse.Namespace) -> int:
+    try:
+        found = flow_video.balance()
+    except flow_video.FlowError as exc:
+        fail(str(exc))  # a stop ends the run; nothing else is tried
+    print(f"{found.credits:,} Google Flow credits")
+    print(found.resets)
+    return 0
 
 
 def cmd_capabilities(args: argparse.Namespace) -> int:
@@ -794,6 +926,9 @@ def cmd_text2video(args: argparse.Namespace) -> int:
 def cmd_image2video(args: argparse.Namespace) -> int:
     if not args.image:
         fail("--image 不能为空（图生视频/数字人首帧驱动需要输入图）。")
+    if resolve_provider(args.provider) == "flow" and getattr(args, "phase", None) == "upscale":
+        fail("Flow 的放大只走 upscale 子命令（从已存的草稿放大，存在草稿旁边）。 A Flow upscale goes through the "
+             "upscale command, from a saved draft; image2video does not upscale.")
     out = GENERATORS[resolve_provider(args.provider)](args, args.image)
     print("生成完成：")
     print(out)
@@ -826,12 +961,51 @@ def main() -> int:
     p2 = sub.add_parser("image2video", help="图生视频 / 数字人首帧驱动")
     _add_common(p2, need_prompt=False)
     p2.add_argument("--image", required=True, help="输入图片（本地路径或 http URL）")
+    p2.add_argument("--resolution", choices=("360p", "720p", "1080p", "4k"), help="仅 flow：这一遍的分辨率")
+    p2.add_argument("--pass", dest="phase", choices=("draft", "upscale", "native"),
+                    help="仅 flow：draft=360p 草稿；upscale=放大；native=原生 720p 重做")
+    p2.add_argument("--pass-credits", type=int, help="仅 flow：这一遍所有镜头的积分总数（余额不够整遍就在第一镜前停）")
+    p2.add_argument("--yes-draft", action="store_true", help="仅 flow：负责人已对草稿遍说 yes（调用方传入，这里不提问）")
+    p2.add_argument("--yes-upscale", action="store_true", help="仅 flow：负责人已对放大遍说 yes（草稿的 yes 不算）")
+    p2.add_argument("--shot", help="仅 flow：这一遍是哪个镜头（原生 720p 要点名）")
+    p2.add_argument("--yes-shot", action="append", default=[], metavar="SHOT",
+                    help="仅 flow：负责人已对这一个镜头的原生 720p 说 yes；可重复；对一个镜头的 yes 不算另一个镜头")
     p2.set_defaults(func=cmd_image2video)
 
     p3 = sub.add_parser("check", help="离线校验 provider 所需 env（不发请求）")
     p3.add_argument("--env-file", help="指定 .env；默认从当前目录向上查找。")
     p3.add_argument("--provider", help=f"provider（{ '/'.join(PROVIDERS) }）")
     p3.set_defaults(func=cmd_check)
+
+    p2b = sub.add_parser("upscale", help="Flow：把已批准的草稿放大到 1080p（免费，10 秒内 0 积分），存在草稿旁边")
+    p2b.add_argument("--env-file", help="指定 .env；默认从当前目录向上查找。")
+    p2b.add_argument("--provider", help="只支持 flow，也可用 env VIDEO_PROVIDER")
+    p2b.add_argument("--model", help="模型名（覆盖默认）")
+    p2b.add_argument("--draft", nargs=2, action="append", required=True, metavar=("CLIP", "PROMPT"),
+                     help="一个草稿片段和它当初的动作提示词（Flow 里靠它找到这一段）；可重复")
+    p2b.add_argument("--approve", action="append", default=[], metavar="SHOT",
+                     help="负责人批准放大的镜头名（草稿文件名去掉扩展名）；可重复；没批准的不放大")
+    p2b.add_argument("--duration", type=int, required=True, help="这些草稿的时长（秒，最多 10）")
+    p2b.add_argument("--ratio", help="画幅，默认 9:16")
+    p2b.add_argument("--timeout", type=int, default=900, help="等 Flow 交出 1080p 的时间限制秒（默认 900）")
+    p2b.add_argument("--yes-draft", action="store_true", help="草稿遍的 yes（不覆盖放大遍，仅为让调用方原样传入）")
+    p2b.add_argument("--yes-upscale", action="store_true", help="负责人已对放大遍说 yes（这遍自己的 yes）")
+    p2b.add_argument("--resolution", choices=("1080p", "4k"), default="1080p",
+                     help="放大到哪一档：默认 1080p（免费）；4k 每镜头 50 积分，要 --yes-shot 点名每一个镜头")
+    p2b.add_argument("--yes-shot", action="append", default=[], metavar="SHOT",
+                     help="负责人已对这一个镜头的 4K 说 yes；可重复；对一个镜头的 yes 不算另一个镜头")
+    p2b.set_defaults(func=cmd_upscale)
+
+    p3b = sub.add_parser("credits", help="Flow 视频积分总数（价目表，不发请求）")
+    p3b.add_argument("--model", required=True, choices=tuple(flow_video.PRICES))
+    p3b.add_argument("--resolution", required=True, choices=("360p", "720p", "1080p", "4k"))
+    p3b.add_argument("--pass", dest="phase", required=True, choices=("draft", "upscale", "native"),
+                     help="draft=第一遍草稿；upscale=放大已有草稿；native=原生分辨率重做")
+    p3b.add_argument("--shots", required=True, type=int, nargs="+", help="每个镜头的秒数")
+    p3b.set_defaults(func=cmd_credits)
+
+    p3c = sub.add_parser("balance", help="Flow 积分余额和重置日期（只读，不花积分）")
+    p3c.set_defaults(func=cmd_balance)
 
     p4 = sub.add_parser("capabilities", help="打印统一模型能力协议（不发请求）")
     p4.add_argument("--env-file", help="指定 .env；默认从当前目录向上查找。")
