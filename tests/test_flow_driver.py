@@ -69,6 +69,15 @@ class FakePage:
         self.refusals, self.refuse_with = [], None
         # ticket 06: an approved draft is opened by its motion prompt and exported at 1080p; the export takes a while
         self.opened, self.upscale_label, self.upscaled, self.upscale_pending = None, None, 0, False
+        # a freshly started window shows Flow's project list, which has no prompt box (seen 2026-12-13)
+        self.project_open = True
+
+    def in_project(self):  # a read: is the prompt box there
+        return self.project_open
+
+    def open_latest_project(self):
+        self.act("open_latest_project")
+        self.project_open = True
 
     def act(self, name):
         self.events.append(("action", name))
@@ -883,3 +892,20 @@ def test_real_page_wrapper_accepts_playwrights_handler_marking_and_keeps_downloa
     wrapper = flow_driver.PlaywrightFlowPage(page, pause=lambda: None)
     page.handlers["download"]("first download")
     assert wrapper._downloads == ["first download"]
+
+
+# ---- a freshly started window opens on Flow's project list, which has no prompt box (seen 2026-12-13) ----------
+
+def test_a_window_on_the_project_list_opens_the_latest_project_before_the_picture_after_a_pause(tmp_path):
+    w = world(tmp_path)
+    w.page.project_open = False
+    assert w.run(job_with("1-product.png"))["status"] == "ok"
+    assert w.actions() == ["open_latest_project", "clear_prompt", "attach", "type_prompt", "start_generation"]
+    first = w.events.index(("action", "open_latest_project"))
+    assert w.events[first - 1][0] == "pause"
+
+
+def test_a_window_already_in_a_project_opens_nothing_more(tmp_path):
+    w = world(tmp_path)
+    w.run(job_with())
+    assert "open_latest_project" not in w.actions()

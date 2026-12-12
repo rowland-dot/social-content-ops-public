@@ -389,6 +389,11 @@ def run_job(job: dict, page, *, pacer: Pacer, counter: RunCounter, video_counter
             clock=time.time) -> dict:
     """One job in, one answer out: ok with the picture, daily_limit with Flow's own reset words, or stopped with a plain message."""
     try:
+        look(page)
+        if not page.in_project():  # a freshly started window shows the project list, which has no prompt box
+            pacer.pause()
+            page.open_latest_project()
+            look(page)
         if job.get("kind") == "balance":
             return _read_account(page, pacer)
         if job.get("kind") == "video":
@@ -488,6 +493,18 @@ class PlaywrightFlowPage:
     def close_account_panel(self) -> None:
         self._overlay().get_by_role("button", name=re.compile("close", re.I)).first.click()
 
+    def _prompt_box(self):
+        return self.page.get_by_role("textbox", name="What do you want to create?")
+
+    def in_project(self) -> bool:
+        return self._prompt_box().count() > 0
+
+    def open_latest_project(self) -> None:
+        # the project list's cards are links named "Open project", newest first under "Last modified" (seen 2026-12-13)
+        latest = self.page.get_by_role("link", name=re.compile(r"^Open project$", re.I)).first
+        (latest if latest.count() else self._button("New project")).click()
+        self._prompt_box().wait_for(state="visible", timeout=60000)
+
     def clear_prompt(self) -> None:
         clear = self._button("Clear prompt")  # shown only while the prompt box holds something
         if clear.count() and clear.is_visible():
@@ -525,8 +542,7 @@ class PlaywrightFlowPage:
             self._overlay().get_by_role("button", name=re.compile(r"^Add to prompt$", re.I)).first.click()
 
     def type_prompt(self, text: str) -> None:
-        box = self.page.get_by_role("textbox", name="What do you want to create?")
-        box.click()
+        self._prompt_box().click()
         # pasted, as a person pastes a prepared prompt: typing hundreds of letters ran past the 30-second step limit,
         # and a typed line break would send the prompt early (seen 2026-12-12)
         self.page.keyboard.insert_text(text)
