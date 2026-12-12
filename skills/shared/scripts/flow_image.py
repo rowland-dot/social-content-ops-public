@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import shutil
@@ -100,9 +101,14 @@ def send(job: dict, timeout: int) -> dict:
 
 def draw(prompt: str, images: list[str], *, timeout: int = 900) -> FlowPicture:
     """让 Flow 画一张图（给了 images 就是带着这些图画），返回 Flow 的原图字节（PNG 或 WebP）。失败抛 FlowError。"""
+    def upload(n: int, path: str) -> dict:
+        data = Path(path).read_bytes()
+        # the fingerprint lets the helper reuse a photo already uploaded to the Flow project, and only the same photo
+        name = f"{n}-{hashlib.sha256(data).hexdigest()[:8]}-{Path(path).name}"
+        return {"name": name, "data_b64": base64.b64encode(data).decode()}
+
     job = {"kind": "image", "prompt": prompt, "timeout": timeout,
-           "images": [{"name": f"{n}-{Path(p).name}", "data_b64": base64.b64encode(Path(p).read_bytes()).decode()}
-                      for n, p in enumerate(images, 1)]}
+           "images": [upload(n, p) for n, p in enumerate(images, 1)]}
     answer = send(job, timeout)
     message = str(answer.get("message", ""))
     if answer["status"] == "ok":

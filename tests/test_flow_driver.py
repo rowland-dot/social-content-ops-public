@@ -253,13 +253,13 @@ def job_with(*names):
 
 # ---- pacing and order -------------------------------------------------------------------------------------
 
-def test_every_ui_action_follows_a_pause_drawn_from_12_to_28_seconds(tmp_path):
+def test_every_ui_action_follows_a_pause_drawn_from_2_to_5_seconds(tmp_path):
     w = world(tmp_path)
     assert w.run(job_with("1-product.png"))["status"] == "ok"
-    assert w.rands and set(w.rands) == {(12, 28)}
+    assert w.rands and set(w.rands) == {(2, 5)}
     for i, event in enumerate(w.events):
         if event[0] == "action":
-            assert i > 0 and w.events[i - 1][0] == "pause" and 12 <= w.events[i - 1][1] <= 28, w.events[: i + 1]
+            assert i > 0 and w.events[i - 1][0] == "pause" and 2 <= w.events[i - 1][1] <= 5, w.events[: i + 1]
 
 
 def test_one_prompt_is_typed_once_and_the_order_is_attach_type_start_then_save(tmp_path):
@@ -452,7 +452,7 @@ def test_the_balance_job_pauses_before_each_click_and_closes_the_panel_with_its_
     w.run(BALANCE_JOB)
     for i, event in enumerate(w.events):
         if event[0] == "action":
-            assert i > 0 and w.events[i - 1][0] == "pause" and 12 <= w.events[i - 1][1] <= 28, w.events[: i + 1]
+            assert i > 0 and w.events[i - 1][0] == "pause" and 2 <= w.events[i - 1][1] <= 5, w.events[: i + 1]
     assert w.actions()[-1] == "close_account_panel"
 
 
@@ -563,7 +563,7 @@ def test_every_video_ui_action_follows_a_pause_drawn_from_12_to_28_seconds(tmp_p
     assert w.run(video_job())["status"] == "ok"
     for i, event in enumerate(w.events):
         if event[0] == "action":
-            assert i > 0 and w.events[i - 1][0] == "pause" and 12 <= w.events[i - 1][1] <= 28, w.events[: i + 1]
+            assert i > 0 and w.events[i - 1][0] == "pause" and 2 <= w.events[i - 1][1] <= 5, w.events[: i + 1]
 
 
 def test_a_pass_the_helper_does_not_know_is_not_built(tmp_path):
@@ -596,7 +596,7 @@ def test_a_second_video_waits_45_to_90_seconds_after_the_first_and_the_first_doe
     assert (45, 90) in w.rands  # drawn from 45 to 90; the test's person is as slow as allowed, so 90
     second = w.events[first:]
     start = second.index(("action", "start_generation"))
-    assert second[start - 2: start] == [("pause", 90), ("pause", 28)]  # the video wait, on top of the action pause
+    assert second[start - 2: start] == [("pause", 90), ("pause", 5)]  # the video wait, on top of the action pause
 
 
 def write_video_count(w, count):
@@ -765,7 +765,7 @@ def test_every_upscale_ui_action_follows_a_pause_drawn_from_12_to_28_seconds(tmp
     assert w.run(upscale_job())["status"] == "ok"
     for i, event in enumerate(w.events):
         if event[0] == "action":
-            assert i > 0 and w.events[i - 1][0] == "pause" and 12 <= w.events[i - 1][1] <= 28, w.events[: i + 1]
+            assert i > 0 and w.events[i - 1][0] == "pause" and 2 <= w.events[i - 1][1] <= 5, w.events[: i + 1]
 
 
 def test_a_stalled_1080p_export_stops_at_the_time_limit_with_a_plain_message_and_is_not_asked_for_again(tmp_path):

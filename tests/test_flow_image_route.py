@@ -294,8 +294,23 @@ def test_the_caller_sends_one_job_with_the_prompt_and_the_pictures_and_reads_the
     [call] = windows_python.calls()
     job = call["job"]
     assert job["kind"] == "image" and job["prompt"] == "the prompt" and job["timeout"] == 77
-    assert [i["name"] for i in job["images"]] == ["1-product.png"]
+    import hashlib
+    digest = hashlib.sha256(Path(product).read_bytes()).hexdigest()[:8]
+    assert [i["name"] for i in job["images"]] == [f"1-{digest}-product.png"]
     assert base64.b64decode(job["images"][0]["data_b64"]).startswith(PNG_SIGNATURE)
+
+
+def test_an_upload_name_carries_the_photos_fingerprint_so_flow_can_reuse_it_only_for_the_same_photo(
+        windows_python, tmp_path):
+    windows_python({"status": "ok", "file_b64": "", "model": "Nano Banana 3"})
+    (tmp_path / "a").mkdir(), (tmp_path / "b").mkdir()
+    same_one = png_file(tmp_path / "a" / "pack.png", 4, 4)
+    same_two = png_file(tmp_path / "b" / "pack.png", 4, 4)
+    different = png_file(tmp_path / "pack.png", 6, 6)
+    for photo in (same_one, same_two, different):
+        windows_python.flow_image.draw("p", [photo])
+    names = [call["job"]["images"][0]["name"] for call in windows_python.calls()]
+    assert names[0] == names[1] and names[0] != names[2]
 
 
 def test_the_caller_turns_the_daily_limit_answer_into_a_daily_limit_with_its_reset(windows_python):

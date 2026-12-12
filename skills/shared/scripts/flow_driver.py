@@ -6,7 +6,7 @@
 窗口打开（同一个资料夹、同一个端口），带时间限制地等它。一个任务一次调用：stdin 进一行 JSON，stdout 出最后一行 JSON。
 
 规矩（都在下面的常量和函数里，tests/test_flow_driver.py 用一个假页面逐条验证）：
-  - 每个界面动作之前先等 12~28 秒（随机），一次只发一条提示词；
+  - 每个界面动作之前先等 2~5 秒（随机，负责人 2026-12-13），一次只发一条提示词；
   - 一轮最多 40 张图（停手两小时以上算新的一轮）；
   - 出现验证码、登录页、“unusual traffic”、限流提示、被登出或任何意料之外的页面，立刻停，说一句人话，绝不去解、去绕；
   - 打开的“Account details”面板用它自己的关闭按钮关（它不理 Escape）；
@@ -43,7 +43,7 @@ from urllib.parse import urlparse
 HOST, PORT = "127.0.0.1", 9222
 FLOW_URL = "https://flow.google.com/"
 FLOW_HOST = "flow.google.com"
-ACTION_PAUSE = (12, 28)  # seconds a person waits between two UI actions
+ACTION_PAUSE = (2, 5)  # seconds between two UI actions (owner, 2026-12-13: quick clicks, no extra gap between pictures)
 VIDEO_PAUSE = (45, 90)  # seconds between two video generations, on top of the action pause
 MAX_IMAGES_PER_RUN = 40
 MAX_VIDEOS_PER_RUN = 15
@@ -128,7 +128,7 @@ class NoCredits(Stop):
 
 
 class Pacer:
-    """The person's wait between two UI actions: a random 12 to 28 seconds."""
+    """The wait between two UI actions: a random 2 to 5 seconds."""
 
     def __init__(self, sleep=time.sleep, rand=random.uniform):
         self.sleep, self.rand = sleep, rand
@@ -512,14 +512,27 @@ class PlaywrightFlowPage:
 
     def attach(self, paths: list[str], opener: str = "Add ingredients") -> None:
         # "Add ingredients to the prompt box" opens a menu; its "Upload media" opens the file picker (seen 2026-12-12)
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
         self._button(opener).click()
         self.pause()
+        # The picker lists every photo already uploaded to this project; a name carries the photo's fingerprint
+        # (flow_image.py), so a listed name is the same photo and is picked again, not uploaded again (owner, 2026-12-13).
+        options = self._overlay().get_by_role("option")
+        try:
+            options.first.wait_for(state="visible", timeout=5000)
+        except PlaywrightTimeout:
+            pass  # a project with no uploads yet shows no list
+        missing = [p for p in paths if not options.filter(has_text=Path(p).stem).count()]
+        if missing:
+            self._upload(missing, PlaywrightTimeout)
+        self._pick_uploads(paths, opener)
+
+    def _upload(self, paths: list[str], PlaywrightTimeout) -> None:
         with self.page.expect_file_chooser() as chooser:
             self._overlay().get_by_role("button", name=re.compile("Upload media", re.I)).first.click()
         chooser.value.set_files(paths)
         # Flow's "Rights to use this image" box after an upload: the owner chose that Easel clicks "I agree" for the
         # brands' own pictures (2026-12-12, issue 317). It may not show every time.
-        from playwright.sync_api import TimeoutError as PlaywrightTimeout
         agree = self.page.get_by_role("button", name=re.compile(r"^I agree$", re.I)).first
         for _ in paths:
             try:
@@ -528,6 +541,8 @@ class PlaywrightFlowPage:
                 break
             self.pause()
             agree.click()
+
+    def _pick_uploads(self, paths: list[str], opener: str) -> None:
         # An upload only lands in the media picker: each picture is then picked in its list and sent with
         # "Add to prompt", which closes the picker (seen 2026-12-12). Newest first, so .first is this upload.
         for n, path in enumerate(paths):
