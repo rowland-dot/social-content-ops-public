@@ -90,12 +90,21 @@ ENGINES = {
         "per_drawing": f"每次出图最多带 {MAX_GOOGLE_IMAGES} 张图（多于这个数时风格参考图并排拼成一张；"
                        f"拼完还多就不出图）",
     },
+    # issue 317: Google Flow on the owner's Ultra plan, driven through his own signed-in Chrome window.
+    "flow": {
+        "name": "Nano Banana 3（Google Flow，Ultra 订阅）", "via": "Google Flow（Ultra 订阅，Nano Banana 3）",
+        "route": "Google Flow 订阅路线（Nano Banana 3）", "tool": "Nano Banana 3",
+        "cost": "每张约 2 分钟（浏览器按真人节奏操作）", "seconds": "2 分钟",
+        "detail": "Google Flow（Ultra 订阅），Nano Banana 3；不需要 key，不按次计费，图片 0 积分",
+        "per_drawing": "每次出图带的图和顺序与 Codex 路线相同；Flow 当天的 Nano Banana 3 额度用完时，"
+                       "只有那一张改由 Google AI Pro 订阅画，两边都用完就停",
+    },
 }
-PROVIDERS = tuple(ENGINES)  # issue 306: the two subscription engines; IMG_PROVIDER picks one
+PROVIDERS = tuple(ENGINES)  # the subscription engines (issues 306, 317); IMG_PROVIDER picks one
 
 
 def normalise(setting: str | None) -> str | None:
-    """IMG_PROVIDER 的值：codex 或 google；没设或别的值是 None。"""
+    """IMG_PROVIDER 的值：codex、google 或 flow；没设或别的值是 None。"""
     value = (setting or "").strip().lower()
     return value if value in PROVIDERS else None
 
@@ -118,23 +127,23 @@ def instruction_sentence(setting: str | None) -> str:
     """每轮告诉 Easel 的那一句（easel/harnesses/workspace.py 用）：读的是这一轮的设置，不读环境变量。"""
     if normalise(setting) is None:
         return ("出图引擎：项目设置里没有 IMG_PROVIDER，所以这次不出图；请用户在项目设置里加上 "
-                "IMG_PROVIDER=codex 或 IMG_PROVIDER=google，不要去找别的出图服务。")
+                "IMG_PROVIDER=codex、IMG_PROVIDER=google 或 IMG_PROVIDER=flow，不要去找别的出图服务。")
     return (f"出图引擎：{engine(setting)['name']}；{per_run_limit()}；{engine(setting)['per_drawing']}。"
             "只用这一个引擎出图，同一套图不混用两个引擎；要确认运行 ai_image.py check。")
 
 
 def enabled() -> bool:
-    """项目设置选了一个订阅出图路线（codex 或 google）。两条路线共用同一套出图前的检查。"""
+    """项目设置选了一个订阅出图路线（codex、google 或 flow）。各路线共用同一套出图前的检查。"""
     return provider() is not None
 
 
 # 没有出图设置时所有出图命令只说这一句就停下：不发请求、不存文件，也不指向任何别的出图服务。
 CODEX_ONLY_MESSAGE = (
-    "本项目的图片只通过订阅生成（Codex，或 Google AI Pro 的 Nano Banana 3），"
-    "项目设置里没有 IMG_PROVIDER=codex 也没有 IMG_PROVIDER=google，所以这次没有出图。"
+    "本项目的图片只通过订阅生成（Codex，Google AI Pro 或 Google Flow 的 Nano Banana 3），"
+    "项目设置里没有 IMG_PROVIDER=codex、IMG_PROVIDER=google，也没有 IMG_PROVIDER=flow，所以这次没有出图。"
     "请在项目设置（.env）里加上其中一个后再试。"
     " Image generation here runs only through a subscription; "
-    "the project settings need IMG_PROVIDER=codex or IMG_PROVIDER=google."
+    "the project settings need IMG_PROVIDER=codex, IMG_PROVIDER=google or IMG_PROVIDER=flow."
 )
 
 
@@ -524,18 +533,22 @@ def build_prompt(prompt: str, *, edit: bool, ratio: str | None, image_count: int
     """image_count 是附上的全部图（含底图和身份参考）；identity 为真表示最后一张是身份参考，
     base 为真表示第 2 张是底图；start 为真（同时 base 为真）表示它是起点图，不是已批准的卡。
     engine="google"（issue 306）只换开头和结尾两句里画图工具的名字；中间的角色句和比例句和 Codex 的一模一样，
-    只有 joined（issue 307，几张风格参考图拼成了一张）不为 0 时，那几张风格参考图换成一句。"""
+    只有 joined（issue 307，几张风格参考图拼成了一张）不为 0 时，那几张风格参考图换成一句。
+    engine="flow"（issue 317）开头一句换成对 Flow 助手说的话，中间的角色句和比例句不变，没有结尾的工具规则。"""
     alone = edit and identity and image_count == 1 and not style_only
     several = edit and (image_count > 1 or style_only)
     action = ("make one new image from the attached images" if several
               else "make one new image from the attached image" if alone
               else "edit the attached image" if edit else "generate exactly one image")
-    google = engine == "google"
-    lines = [f"Use your built-in {'generate_image' if google else 'image_gen'} tool to {action}: {prompt.strip()}"]
+    google, flow = engine == "google", engine == "flow"
+    lines = [f"With Nano Banana 3, {action}: {prompt.strip()}" if flow else
+             f"Use your built-in {'generate_image' if google else 'image_gen'} tool to {action}: {prompt.strip()}"]
     if several or alone:
         lines.append(_roles(image_count, identity, base, style_only, states, hands, posts, start, joined))
     if ratio:
         lines.append(f"Aspect ratio: {ratio}.")
+    if flow:
+        return "\n".join(lines)
     if google:
         lines.append(
             "Rules: use only the built-in generate_image tool, exactly once. Do not retry, do not call any "
@@ -633,6 +646,11 @@ def _generate_png_google(prompt: str, attached: list[str], kinds: list[str], rat
     finally:
         if scratch:
             shutil.rmtree(scratch, ignore_errors=True)
+    return _as_png(raw, Image)
+
+
+def _as_png(raw: bytes, Image) -> bytes:
+    """A picture of any format as PNG bytes of the same size; a PNG goes back as it came."""
     with Image.open(io.BytesIO(raw)) as img:
         if img.format == "PNG":
             return raw
@@ -641,6 +659,51 @@ def _generate_png_google(prompt: str, attached: list[str], kinds: list[str], rat
         out = io.BytesIO()
         img.save(out, format="PNG")
         return out.getvalue()
+
+
+PREVIEW_EDGE = 512  # Flow's grid tile is a 512-pixel preview; the full picture is native 1K or larger (issue 317)
+
+
+def _generate_png_flow(prompt: str, attached: list[str], kinds: list[str], ratio: str | None,
+                       timeout: int, **prompt_args) -> bytes:
+    """Flow 路线（issue 317）：同一套检查、同一段提示词里的角色句、同一批图同一个顺序，只是画图交给 Flow（Nano Banana 3）。
+    Flow 当天的额度用完时，只有这一张改走 Google 路线并在 stderr 说明；Google 也用完就停，绝不改走 Codex。
+    Flow 的其它停止（验证码、登录、异常页面）直接停，不换引擎。失败抛 CodexImageError。"""
+    import flow_image  # 只有走 Flow 路线才用到；留在函数里，别的路线的启动一点不变
+
+    for image in attached:
+        if not Path(image).is_file():
+            raise CodexImageError(f"输入图片不存在：{image}")
+    Image = _pillow()  # 出图前先查：Flow 给的不一定是 PNG，出完图才发现没法转就白花了时间
+    request = build_prompt(prompt, edit=bool(attached), ratio=ratio, image_count=len(attached),
+                           engine="flow", **prompt_args)
+    try:
+        picture = flow_image.draw(request, attached, timeout=timeout)
+    except flow_image.FlowDailyLimit as limit:
+        print(f"[flow] Flow 当天的 Nano Banana 3 图片额度用完了（重置时间：{limit.reset}），"
+              f"只有这一张改由 Google AI Pro 订阅（Nano Banana 3）画。"
+              f" Flow's daily image limit is used up (it resets: {limit.reset}); this one picture goes to the "
+              f"Google AI Pro plan.", file=sys.stderr)
+        try:
+            return _generate_png_google(prompt, attached, kinds, ratio, timeout, **prompt_args)
+        except CodexImageError as exc:
+            raise CodexImageError(
+                f"Flow 当天的图片额度用完了（重置时间：{limit.reset}），改走 Google AI Pro 订阅时没画成：{exc}"
+                f" Flow's daily image limit is used up (it resets: {limit.reset}) and the Google route "
+                f"could not draw it either. Nothing else is tried.") from exc
+    except flow_image.FlowError as exc:
+        raise CodexImageError(str(exc)) from exc
+    png = _as_png(picture.data, Image)
+    with Image.open(io.BytesIO(png)) as img:
+        width, height = img.size
+    if max(width, height) <= PREVIEW_EDGE:
+        raise CodexImageError(
+            f"Flow 给的图只有 {width}x{height}，是预览不是原图，没有保存。"
+            f" Flow gave a {width}x{height} preview, not the full-size picture; nothing was saved.")
+    balance = ("" if picture.balance_before is None or picture.balance_after is None
+               else f"；积分 {picture.balance_before:,} → {picture.balance_after:,}")
+    print(f"[flow] Google Flow（{picture.model}）画出了这一张{balance}。", file=sys.stderr)
+    return png
 
 
 def generate_png(prompt: str, *, images: list[str] | None = None, ratio: str | None = None,
@@ -702,13 +765,14 @@ def generate_png(prompt: str, *, images: list[str] | None = None, ratio: str | N
     lead, rest = ([], imgs) if style_only else (imgs[:1], imgs[1:])
     attached = [*lead, *([base] if base else []), *(r["path"] for r in posts), *rest,
                 *states, *hands, *([identity] if identity else [])]
-    if provider() == "google":  # issue 306: same checks above, same pictures in the same order; only the drawing differs
+    if provider() in ("google", "flow"):  # issues 306, 317: same checks above, same pictures in the same order; only the drawing differs
         kinds = [*["product"] * len(lead), *(["start" if is_start else "base"] if base else []),
                  *["style"] * (len(posts) + len(rest)), *["state"] * len(states), *["hand"] * len(hands),
                  *(["identity"] if identity else [])]
-        return _generate_png_google(prompt, attached, kinds, ratio, timeout, identity=bool(identity),
-                                    base=bool(base), style_only=style_only, states=len(states),
-                                    hands=len(hands), posts=posts, start=is_start)
+        route = _generate_png_flow if provider() == "flow" else _generate_png_google
+        return route(prompt, attached, kinds, ratio, timeout, identity=bool(identity),
+                     base=bool(base), style_only=style_only, states=len(states),
+                     hands=len(hands), posts=posts, start=is_start)
     exe = find_codex()
     cmd = [exe, "exec", "--json", "--skip-git-repo-check", "-s", "read-only", "--ephemeral"]
     for image in attached:
@@ -755,6 +819,9 @@ def check() -> tuple[bool, str]:
     if provider() == "google":
         import google_image
         return google_image.check()
+    if provider() == "flow":
+        import flow_image
+        return flow_image.check()
     try:
         return True, f"codex = {find_codex()}"
     except CodexImageError as exc:

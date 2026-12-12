@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { execFileSync } from "node:child_process";
 
-export type Provider = "openai" | "gemini-proxy" | "codex" | "google";
+export type Provider = "openai" | "gemini-proxy" | "codex" | "google" | "flow";
 export type Quality = "normal" | "2k";
 
 export type CliArgs = {
@@ -167,22 +167,30 @@ export function wantsGoogle(args: Pick<CliArgs, "provider">): boolean {
   return args.provider === "google" || (!args.provider && process.env.IMG_PROVIDER === "google");
 }
 
+// Issue 317: IMG_PROVIDER=flow (or --provider flow) is the third subscription engine, Google Flow on the owner's
+// Ultra plan through Nano Banana 3. Same helper, same checks; only the drawing step differs.
+export function wantsFlow(args: Pick<CliArgs, "provider">): boolean {
+  return args.provider === "flow" || (!args.provider && process.env.IMG_PROVIDER === "flow");
+}
+
 // Issue 95: images run only on a subscription engine. Anything else (no setting, or an explicit
 // --provider openai|gemini-proxy) stops here, before any request, with a message that names no key.
 export const CODEX_ONLY_MESSAGE =
   "Image generation here runs only through a subscription. " +
-  "The project settings need IMG_PROVIDER=codex or IMG_PROVIDER=google. " +
-  "本项目的图片只通过订阅生成（Codex，或 Google AI Pro 的 Nano Banana 3），请在项目设置里加上 IMG_PROVIDER=codex 或 IMG_PROVIDER=google。";
+  "The project settings need IMG_PROVIDER=codex, IMG_PROVIDER=google or IMG_PROVIDER=flow. " +
+  "本项目的图片只通过订阅生成（Codex，Google AI Pro 或 Google Flow 的 Nano Banana 3），请在项目设置里加上 IMG_PROVIDER=codex、IMG_PROVIDER=google 或 IMG_PROVIDER=flow。";
 
 export function detectProvider(args: Pick<CliArgs, "provider">): Provider {
   if (wantsCodex(args)) return "codex";
   if (wantsGoogle(args)) return "google";
+  if (wantsFlow(args)) return "flow";
   throw new Error(CODEX_ONLY_MESSAGE);
 }
 
 export function getDefaultModel(provider: Provider): string {
   if (provider === "codex") return "codex-subscription";
   if (provider === "google") return "google-subscription";
+  if (provider === "flow") return "flow-subscription";
   if (provider === "gemini-proxy") {
     return process.env.GEMINI_PROXY_IMAGE_MODEL || "gemini-2.5-flash";
   }
@@ -221,13 +229,13 @@ export async function generateImage(
   args: CliArgs
 ): Promise<Uint8Array> {
   // The paid providers below are kept only for upstream syncs; nothing reaches them (issue 95).
-  if (provider !== "codex" && provider !== "google") throw new Error(CODEX_ONLY_MESSAGE);
+  if (provider !== "codex" && provider !== "google" && provider !== "flow") throw new Error(CODEX_ONLY_MESSAGE);
   return generateWithCodex(provider, prompt, args);
 }
 
 // The Codex logic (finding the image, never falling back to a paid API) lives in one place,
 // skills/shared/scripts/codex_image.py; this only calls it.
-async function generateWithCodex(provider: "codex" | "google", prompt: string, args: CliArgs): Promise<Uint8Array> {
+async function generateWithCodex(provider: "codex" | "google" | "flow", prompt: string, args: CliArgs): Promise<Uint8Array> {
   const helper = path.resolve(SKILL_ROOT, "..", "..", "shared", "scripts", "codex_image.py");
   const cmd = ["--ratio", args.aspectRatio || args.size || "auto"];
   for (const ref of args.referenceImages) cmd.push("--image", ref);
@@ -242,7 +250,7 @@ async function generateWithCodex(provider: "codex" | "google", prompt: string, a
     return new Uint8Array(out);
   } catch (error) {
     const stderr = (error as { stderr?: Buffer }).stderr?.toString("utf8").trim();
-    throw new Error(`${provider === "google" ? "Google" : "Codex"} image route failed: ${stderr || String(error)}`);
+    throw new Error(`${provider === "google" ? "Google" : provider === "flow" ? "Flow" : "Codex"} image route failed: ${stderr || String(error)}`);
   }
 }
 

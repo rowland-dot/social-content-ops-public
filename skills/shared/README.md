@@ -19,6 +19,7 @@
 - `asr.py` — 语音转字幕（faster-whisper）：transcribe → SRT/ASS/TXT/JSON，中文友好断句。auto-subtitle 用它
 - `tts.py` — 文字转语音配音（edge-tts）：speak（多音色/语速/字幕）/voices。tts-voiceover 用它
 - `ai_image.py` — AI 文生图/图生图/变体（只用项目设置 `IMG_PROVIDER` 选定的订阅出图引擎，不需要 key）。ai-image-gen 用它
+- `flow_image.py` / `flow_driver.py` — `IMG_PROVIDER=flow` 的出图（issue 317）：前者在 WSL 里调用，后者跑在 Windows 的 Python 3.11 里，用 CDP 连上只给 Flow 用的 Chrome 窗口（端口 127.0.0.1:9222），按真人节奏操作；只出图片。Flow 当天额度用完时那一张由 `codex_image.py` 改走 Google AI Pro 路线
 - `ai_video.py` — AI 文/图生视频（provider: 通义万相/火山Seedance/可灵/OpenAI兼容，异步轮询，用户自备 key）。ai-video-gen 用它
 - `ai_music.py` — AI 音乐/BGM 生成（provider: DashScope/Suno兼容，用户自备 key）。ai-music 用它
 

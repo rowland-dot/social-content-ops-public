@@ -21,7 +21,7 @@ Options:
   -p, --prompt <text>            Prompt text
   --promptfiles <files...>       Read prompt from files
   --image <path>                 Output image path (required)
-  --provider codex|google        Subscription engine: Codex/ChatGPT, or Google AI Pro (Nano Banana 3); needs IMG_PROVIDER=codex or google, or this flag
+  --provider codex|google|flow   Subscription engine: Codex/ChatGPT, Google AI Pro (Nano Banana 3), or Google Flow (Nano Banana 3); needs IMG_PROVIDER=codex, google or flow, or this flag
   -m, --model <id>               Model ID
   --ar <ratio>                   Aspect ratio, e.g. 16:9
   --size <WxH>                   Explicit size, e.g. 1024x1024
@@ -32,7 +32,7 @@ Options:
   -h, --help                     Show help
 
 Environment:
-  IMG_PROVIDER=codex | google`);
+  IMG_PROVIDER=codex | google | flow`);
 }
 
 function parseArgs(argv: string[]): CliArgs {
@@ -103,7 +103,7 @@ function requireValue(value: string | undefined, flag: string): string {
 }
 
 function requireProvider(value: string): Provider {
-  if (value === "openai" || value === "gemini-proxy" || value === "codex" || value === "google") return value;
+  if (value === "openai" || value === "gemini-proxy" || value === "codex" || value === "google" || value === "flow") return value;
   throw new Error(`Invalid provider: ${value}`);
 }
 
@@ -144,7 +144,7 @@ async function main(): Promise<void> {
       break;
     } catch (error) {
       lastError = error;
-      if (provider === "google") break; // one drawing per request: a retry would spend the plan's allowance twice
+      if (provider === "google" || provider === "flow") break; // one drawing per request: a retry would spend the plan's allowance twice
       if (attempt === 0) console.error("Generation failed, retrying...");
     }
   }

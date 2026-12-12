@@ -9,7 +9,7 @@
   - apimart.ai 异步轮询 API（提交任务 → 轮询 /tasks/<id> → 下载）
   - 自动检测模式：base_url 含 "apimart" → async，其他 → sync；也可 --mode 强制指定
 
-本项目（issue 95）只走 Codex 订阅：没有 IMG_PROVIDER=codex 时所有出图命令直接停下，下面的 API 配置不再使用。
+本项目（issue 95）只走订阅出图（IMG_PROVIDER=codex、google 或 flow）：三个都没设时所有出图命令直接停下，下面的 API 配置不再使用。
 
 配置来自环境变量或就近的 .env 文件（当前目录向上查找）：
   - IMG_BASE_URL: API 根地址
@@ -172,7 +172,7 @@ def require_config(name: str) -> str:
 
 
 def require_codex() -> None:
-    """issue 95：图片只走 Codex 订阅。没有 IMG_PROVIDER=codex 就在任何请求之前停下。
+    """issue 95：图片只走订阅。没有 IMG_PROVIDER=codex、google 或 flow 就在任何请求之前停下。
 
     下面各命令里 Codex 分支之后的付费路线（OpenAI 兼容 / Agnes / apimart）因此不会再运行；
     代码保留只为方便与上游同步。
@@ -859,8 +859,8 @@ def cmd_check(args: argparse.Namespace) -> None:
         print(f"  {'[已就绪]' if ok else '[缺失]'} {detail}")
         raise SystemExit(0 if ok else 2)
     print("=== ai-image 配置检查（离线，不发起任何请求）===")
-    print(f"  [缺失] 项目设置里没有 IMG_PROVIDER=codex 也没有 IMG_PROVIDER=google。{codex_image.CODEX_ONLY_MESSAGE}")
-    print("\n[未就绪] 缺少：IMG_PROVIDER=codex 或 IMG_PROVIDER=google")
+    print(f"  [缺失] 项目设置里没有 IMG_PROVIDER=codex、IMG_PROVIDER=google，也没有 IMG_PROVIDER=flow。{codex_image.CODEX_ONLY_MESSAGE}")
+    print("\n[未就绪] 缺少：IMG_PROVIDER=codex、IMG_PROVIDER=google 或 IMG_PROVIDER=flow")
     raise SystemExit(2)
     # 以下是原来的付费路线检查，已不会运行（issue 95）。
     base_url, base_from = resolve_config(ENV_BASE_URL)
