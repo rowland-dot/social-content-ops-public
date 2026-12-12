@@ -461,7 +461,8 @@ class PlaywrightFlowPage:
     def __init__(self, page, pause):
         self.page, self.pause = page, pause
         self._downloads = []  # downloads Flow starts by itself (a 1080p export arrives late), kept as they come
-        page.on("download", self._downloads.append)
+        # a lambda, not list.append: Playwright sets an attribute on the handler, which a built-in method refuses
+        page.on("download", lambda download: self._downloads.append(download))
 
     @property
     def url(self) -> str:

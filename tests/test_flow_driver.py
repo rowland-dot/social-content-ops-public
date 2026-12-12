@@ -865,3 +865,21 @@ def test_the_helper_attaches_to_a_real_chrome_and_never_starts_a_browser_or_read
     for forbidden in ("headless", "chromium.launch", "launch_persistent_context", "Login Data", "Cookies",
                       "Local State", "storage_state"):
         assert forbidden not in source, forbidden
+
+
+class _PlaywrightLikePage:
+    """Playwright's sync API marks every event handler with an attribute; a built-in bound method refuses one."""
+
+    def __init__(self):
+        self.handlers = {}
+
+    def on(self, event, handler):
+        setattr(handler, "_pw_impl_instance_", object())  # what wrap_handler does
+        self.handlers[event] = handler
+
+
+def test_real_page_wrapper_accepts_playwrights_handler_marking_and_keeps_downloads():
+    page = _PlaywrightLikePage()
+    wrapper = flow_driver.PlaywrightFlowPage(page, pause=lambda: None)
+    page.handlers["download"]("first download")
+    assert wrapper._downloads == ["first download"]
